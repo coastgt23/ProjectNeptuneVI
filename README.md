@@ -34,3 +34,66 @@ folder (`CARGO_TARGET_DIR`): put its folder on the first line of a `neptune-buil
 Ryzen 5 5600 / RTX 5070, 7-minute runs at about 9,000 draws a frame: 8.9 fps median, 6.1 fps in the
 slowest tenth. The thread that prepares submissions bounds the frame; the CPU is full while the card waits.
 
+---
+
+| Item                        | Detail                                                                                                                                                               |
+|-----------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Project                     | Project Neptune VI v1.0.2 (source archive; codename "VIctory")                                                                                                       |
+| Purpose                     | Runs an Xbox Series title on Windows from the user's own game dump, using HLE / translation (loads native x86-64 title code, re-implements console APIs on Windows). |
+| Languages                   | Rust workspace (edition 2024, rust-version 1.88) + C# .NET 8 launcher with HTML/JS/CSS UI                                                                            |
+| License                     | GPL-3.0-or-later                                                                                                                                                     |
+| Archive size (uncompressed) | 22,290,908 bytes (about 22 MB)                                                                                                                                       |
+| Game content in repo?       | None, per README and asset policy (see Key Points for exceptions)                                                                                                    |
+| User supplies               | game_scarlett_master.exe and game data from their own dump                                                                                                           |
+| Modes                       | Fast = Series S resolution and upscaler; Sharp = Series X                                                                                                            |
+| Upscaling                   | FidelityFX (user-supplied DLL); DLSS and DLSS Frame Generation on NVIDIA RTX (2x on RTX 40, up to 6x on RTX 50)                                                      |
+| Hotkeys                     | F10 toggles performance counter; F12 saves screenshot                                                                                                                |
+| Input                       | Keyboard and mouse on by default when no controller is connected                                                                                                     |
+| Reported performance        | Ryzen 5 5600 / RTX 5070, 7-minute runs, ~9,000 draws/frame: 8.9 fps median, 6.1 fps slowest tenth                                                                    |
+| Bottleneck                  | Thread that prepares submissions bounds the frame; CPU full while GPU waits                                                                                          |
+| First run                   | Black screen and stutter for several minutes while shaders and pipelines are translated and cached                                                                   |
+| Cache location              | %LOCALAPPDATA%\Neptune\cache (override via neptune-cache.txt)                                                                                                        |
+
+---
+
+| Type                                                                                                          | Component                 | Role                                                                                                                                                        | Files | Size (bytes) |
+|---------------------------------------------------------------------------------------------------------------|---------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|-------|--------------|
+| Crate                                                                                                         | victory-core              | Config, asset-policy guard, logging                                                                                                                         | 5     | 16,080       |
+| Crate                                                                                                         | victory-pe                | Read-only PE32+ and import-library analysis                                                                                                                 | 5     | 57,419       |
+| Crate                                                                                                         | victory-loader            | Prepares, maps and starts the title image; TLS redirection, crash reporter, threads                                                                         | 19    | 275,367      |
+| Crate                                                                                                         | victory-hle               | Console API implementations (XGameRuntime, XMem, DirectStorage, GameInput, saves, audio, offline networking, DLSS, FidelityFX) and host pass-through policy | 39    | 908,634      |
+| Crate                                                                                                         | victory-gpu               | Translates D3D12.X objects, command lists and GPU memory to host D3D12; replay/recording, Streamline, shader cache, timeline profiling                      | 108   | 4,777,440    |
+| Crate                                                                                                         | victory-shader            | Translates Xbox native GPU shaders (GFX10 ISA) to host shaders via SSA IR, EXEC removal, resource tracing                                                   | 41    | 2,033,469    |
+| Crate                                                                                                         | victory-formats           | GPU texture layouts/detiling, BCPack texture codec, XMA audio codec                                                                                         | 8     | 285,537      |
+| Crate                                                                                                         | victory-pipeline          | Converter trait and content-addressed cache                                                                                                                 | 3     | 9,093        |
+| Crate                                                                                                         | victory-game              | Title-specific formats, build identities, hooks                                                                                                             | 3     | 9,699        |
+| Crate                                                                                                         | victory-memory-model      | Memory-model witnesses and tests                                                                                                                            | 8     | 70,516       |
+| App/Other                                                                                                     | victory (app)             | CLI front end: run, census, translate, replay, inspect, warm                                                                                                | 12    | 155,604      |
+| App/Other                                                                                                     | xtask                     | Asset-policy check and git hooks                                                                                                                            | 3     | 14,341       |
+| App/Other                                                                                                     | hle-probe fixture         | Stand-in "title" (own code) for loader tests                                                                                                                | 4     | 4,771        |
+| App/Other                                                                                                     | launcher                  | C# .NET 8 launcher: dump/play/settings, shader warm-up, save manager, key icons, NVIDIA file fetch; Windows and Linux hosts                                 | 29    | 1,878,199    |
+| App/Other                                                                                                     | docs                      | Architecture, asset policy, replay, unified-memory design and tests                                                                                         | 5     | 61,859       |
+| App/Other                                                                                                     | tools                     | gfx_input_icons.py builds keyboard prompt icons from the user's own data.rpf                                                                                | 2     | 28,080       |
+|                                                                                                               | Total (listed components) |                                                                                                                                                             | 294   | 10,586,108   |
+|                                                                                                               |                           |                                                                                                                                                             |       |              |
+| Note: file counts and sizes were measured from the extracted archive (hardcoded values); totals are formulas. |                           |                                                                                                                                                             |       |              |
+
+---
+
+| Order | Source                                                | Notes                                                                              |
+|-------|-------------------------------------------------------|------------------------------------------------------------------------------------|
+| 1     | Our implementation in victory-hle::modules            | Always wins                                                                        |
+| 2     | Host's own function                                   | Only if HostPolicy allows that DLL                                                 |
+| 3     | Export of a DLL the title ships beside its executable | Mapped like the executable; only DLLs neither of the above serves                  |
+| 4     | Generated stub that names the import when called      | --unimplemented trap breaks into debugger and aborts; zero logs once and returns 0 |
+
+---
+
+| Topic                | Detail                                                                                                                                                                        |
+|----------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Asset policy         | "Rule #1": no game assets or derived data in the repo. Documented exceptions: bcpack-tables.bin (~78 KB BCPack format tables) and two shared starter saves (launcher/saves/). |
+| Prebuilt binary      | target/release/victory.exe (~11.6 MB, PE32+ Windows x86-64 console) is included despite the "src" label. Identified by file type only; not run or inspected further.          |
+| Saves                | Starter saves "Mandy" and "Jasons" appear in the archive without a .zip extension, though the saves README calls them .zip files. They are user-made saves, not game assets.  |
+| Largest source files | victory-shader/src/emit/lower.rs (~634 KB), victory-gpu/src/host.rs (~529 KB), victory-gpu/src/watch.rs (~254 KB), victory-gpu/src/shadow.rs (~292 KB).                       |
+| Build                | Neptune-Launcher.cmd installs .NET 8 SDK, Rust and VS C++ build tools via winget (with prompts), builds game and launcher, then opens the launcher.                           |
+| NVIDIA files         | Streamline SDK v2.14.16 (276 MB download from NVIDIA's GitHub; 10-67 MB kept); each DLL used only if signed by NVIDIA Corporation.                                            |
