@@ -1,0 +1,11 @@
+[package]
+name = "victory-memory-model"
+description = "The unified-memory contract as executable models: the guest's one memory, the publication machine over split copies, and the witnesses that tell them apart."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

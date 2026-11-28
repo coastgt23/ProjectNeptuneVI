@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="nvSun" x1="0" y1="46" x2="0" y2="204" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFDF80"/>
+      <stop offset=".55" stop-color="#F4717C"/>
+      <stop offset="1" stop-color="#E963C7"/>
+    </linearGradient>
+    <linearGradient id="nvRing" x1="10" y1="0" x2="246" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F6D3DE" stop-opacity=".55"/>
+      <stop offset=".22" stop-color="#FEC497"/>
+      <stop offset=".55" stop-color="#E9639B"/>
+      <stop offset=".8" stop-color="#988BD0"/>
+      <stop offset="1" stop-color="#D9D1F6" stop-opacity=".85"/>
+    </linearGradient>
+    <mask id="nvStripes" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <rect width="256" height="256" fill="#fff"/>
+      <rect x="0" y="142" width="256" height="4" fill="#000"/>
+      <rect x="0" y="157" width="256" height="5" fill="#000"/>
+      <rect x="0" y="171" width="256" height="5" fill="#000"/>
+      <rect x="0" y="184" width="256" height="6" fill="#000"/>
+      <rect x="0" y="196" width="256" height="6" fill="#000"/>
+    </mask>
+    <clipPath id="nvFront"><rect x="-20" y="127" width="300" height="80"/></clipPath>
+  </defs>
+  <g transform="rotate(-18 126 127)">
+    <ellipse cx="126" cy="127" rx="114" ry="29" fill="none" stroke="url(#nvRing)" stroke-width="11"/>
+  </g>
+  <circle cx="128" cy="125" r="79" fill="url(#nvSun)" mask="url(#nvStripes)"/>
+  <g transform="rotate(-18 126 127)">
+    <ellipse cx="126" cy="127" rx="114" ry="29" fill="none" stroke="url(#nvRing)" stroke-width="11" clip-path="url(#nvFront)"/>
+  </g></svg>

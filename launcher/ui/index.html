@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data:; font-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>Project Neptune VI</title>
+<link rel="stylesheet" href="home.css?v=18">
+</head>
+<body class="booting">
+<svg class="sky" aria-hidden="true" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1280 800">
+  <circle cx="160" cy="120" r="2" fill="#D9D1F6"/><circle cx="420" cy="70" r="1.5" fill="#D9D1F6"/><circle cx="80" cy="520" r="1.5" fill="#D9D1F6"/><circle cx="300" cy="700" r="2" fill="#D9D1F6"/>
+  <circle class="tw" cx="640" cy="160" r="1.4" fill="#D9D1F6"/><circle cx="860" cy="90" r="1.2" fill="#D9D1F6" fill-opacity=".7"/><circle class="tw d2" cx="1040" cy="210" r="1.6" fill="#D9D1F6"/>
+  <circle cx="540" cy="420" r="1.1" fill="#D9D1F6" fill-opacity=".6"/><circle class="tw d3" cx="740" cy="560" r="1.5" fill="#D9D1F6"/><circle cx="1220" cy="60" r="1.3" fill="#D9D1F6" fill-opacity=".8"/>
+</svg>
+
+<!-- window buttons: the page draws the title bar on Windows -->
+<div class="winbtns" id="winBtns" hidden>
+  <button data-win="min" aria-label="Minimize" title="Minimize"></button>
+  <button data-win="max" id="winMax" aria-label="Maximize" title="Maximize"></button>
+  <button data-win="close" class="close" aria-label="Close" title="Close"></button>
+</div>
+
+<!-- ================= HOME ================= -->
+<div class="shell" id="shell">
+  <nav class="rail" aria-label="Main">
+    <img class="logo" src="neptune-vi-icon.svg" width="60" height="60" alt="">
+    <div class="gap"></div>
+    <button class="rb on" data-view="home" aria-label="Home" title="Home"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></button>
+    <button class="rb" data-view="saves" aria-label="Saves" title="Saves"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3"/><path d="M8 21v-7h8v7"/></svg></button>
+    <button class="rb" data-view="controls" aria-label="Controls" title="Controls"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.5 12.5h5"/><circle cx="16" cy="11" r="1"/><circle cx="18.5" cy="13.5" r="1"/></svg></button>
+    <div class="grow"></div>
+    <button class="rb" id="openSettings" aria-label="Settings" title="Settings"><span class="alert" id="setAlert" hidden title="Set up needed">!</span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </nav>
+
+  <main class="main">
+    <header class="top drag">
+      <div class="wordmark">PROJECT NEPTUNE <span class="vi">VI</span></div>
+      <span class="pill" id="verPill"></span>
+      <span class="pill test" id="testTag" hidden>TEST PROFILE</span>
+    </header>
+
+    <div class="views">
+      <!-- home -->
+      <section class="view on" id="v-home">
+        <div class="col">
+          <div class="hero" id="hero">
+            <div class="bloom" aria-hidden="true"></div>
+            <img class="heroplanet" src="neptune-vi-icon.svg" alt="">
+            <svg class="heroart" aria-hidden="true" viewBox="0 0 820 330" preserveAspectRatio="xMidYMid slice">
+              <circle cx="120" cy="60" r="2" fill="#D9D1F6"/><circle cx="260" cy="34" r="1.5" fill="#D9D1F6"/><circle cx="420" cy="80" r="1.5" fill="#D9D1F6"/><circle cx="60" cy="190" r="1.5" fill="#D9D1F6"/>
+              <circle cx="520" cy="40" r="1.2" fill="#FEC497" fill-opacity=".8"/><circle cx="780" cy="30" r="1.4" fill="#D9D1F6"/>
+            </svg>
+            <div class="herobody">
+              <div class="eyerow"><div class="eyebrow" id="heroEye">READY TO PLAY</div></div>
+              <h1><span class="pre">PROJECT</span> NEPTUNE <span class="vi">VI</span> <span class="hver" id="heroVer"></span></h1>
+              <div class="herosub" id="heroSub"></div>
+              <div class="progress" id="warmBar" hidden><div class="bar"><i></i></div><span id="warmText">Preparing shaders…</span></div>
+              <div class="grow"></div>
+              <div class="heroacts">
+                <button class="play" id="playBtn"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg><span>Play</span></button>
+                <label for="mode" class="sr">Mode</label>
+                <select id="mode">
+                  <option value="s">Fast · 720p Upscaled (Series S)</option>
+                  <option value="x">Sharp · 4K (Series X)</option>
+                </select>
+                <button class="ghostbtn" id="warmBtn">Warm shaders</button>
+                <!-- (Neptune) DLSS on an NVIDIA RTX card: Get DLSS, then the frame generation choice -->
+                <button class="ghostbtn" id="dlssBtn" hidden>Get DLSS</button>
+                <label for="dlssSel" class="sr">DLSS</label>
+                <select id="dlssSel" hidden></select>
+                <div class="setupcorner" id="setupCorner" hidden><span>SET UP NEEDED</span><button class="setupbtn" id="setupBtn">Set up</button></div>
+              </div>
+              <div class="heronote" id="heroNote"></div>
+            </div>
+          </div>
+
+          <div class="cards">
+            <div class="card"><div class="k">Last session</div><div class="v" id="cSession">None yet</div><div class="s" id="cSessionS">Press Play to start</div></div>
+            <div class="card"><div class="k">Shader cache</div><div class="v" id="cShaders">Cold</div><div class="s" id="cShadersS">Warm it once for a smooth first run</div></div>
+            <div class="card"><div class="k">Your PC</div><div class="v" id="cPc">…</div><div class="s" id="cPcS"></div></div>
+          </div>
+
+          <div>
+            <div class="rowhead"><h2>Saves</h2><button class="link" data-view="saves">Open save manager</button></div>
+            <div class="savetiles" id="saveTiles"></div>
+          </div>
+        </div>
+
+        <aside class="side">
+          <div class="card big">
+            <div class="eyebrow dim">CHECKS</div>
+            <div class="checks" id="checks"></div>
+          </div>
+          <div class="grow"></div>
+          <div class="fine">No game files included. Uses your own legally dumped copy. Nothing is uploaded.</div>
+        </aside>
+      </section>
+
+      <!-- saves -->
+      <section class="view" id="v-saves">
+        <div class="col wide">
+          <div class="rowhead"><div><h2 class="big">Saves</h2><div class="sub">Loading always backs up the save it replaces. Close the game before loading.</div></div>
+            <div class="acts"><button class="ghostbtn sm" id="importBtn">Import a save…</button><button class="ghostbtn sm" id="openFolder">Open folder</button></div></div>
+          <div class="card">
+            <div class="rowhead"><b>Your game</b><button class="link" id="chooseSaveFolder" hidden>Choose save folder…</button></div>
+            <p class="sub save-path" id="savePath" hidden></p>
+            <div id="svNow"></div>
+            <form class="sv-add" id="svForm">
+              <input id="svName" placeholder="Name this spot, e.g. boat" maxlength="60" autocomplete="off" spellcheck="false">
+              <button class="primary sm" type="submit">Keep current save</button>
+              <button class="ghostbtn sm" type="button" data-sv="fresh" title="Keeps your current save as a backup, then clears the story so the next run starts a new game.">Start a new game</button>
+            </form>
+            <div class="note" id="svNote" role="status"></div>
+          </div>
+          <div id="svList"></div>
+        </div>
+      </section>
+
+      <!-- controls -->
+      <section class="view" id="v-controls">
+        <div class="col wide">
+          <div><h2 class="big">Controls</h2><div class="sub">Keyboard and mouse while the game runs. The window doesn't take focus on its own: click the picture first.</div></div>
+          <div class="keys">
+            <div class="key"><kbd>Click</kbd> or <kbd>F9</kbd><span>Mouse look on</span></div>
+            <div class="key"><kbd>F9</kbd> or <kbd>Alt+Tab</kbd><span>Let the pointer go</span></div>
+            <div class="key"><kbd>W A S D</kbd><span>Move</span></div>
+            <div class="key"><kbd>Mouse</kbd> or <kbd>I J K L</kbd><span>Look (right stick)</span></div>
+            <div class="key"><kbd>Right mouse</kbd> or <kbd>E</kbd><span>Left trigger (interact)</span></div>
+            <div class="key"><kbd>Left mouse</kbd> or <kbd>C</kbd><span>Right trigger</span></div>
+            <div class="key"><kbd>Shift</kbd> <kbd>Ctrl</kbd><span>Stick clicks (also F, H)</span></div>
+            <div class="key"><kbd>Space</kbd> <kbd>Backspace</kbd> <kbd>X</kbd> <kbd>Y</kbd><span>A, B, X, Y (Enter is A too, Tab is Y)</span></div>
+            <div class="key"><kbd>Q</kbd> <kbd>Z</kbd><span>Left / right bumper</span></div>
+            <div class="key"><kbd>Arrows</kbd><span>D-pad</span></div>
+            <div class="key"><kbd>Esc</kbd><span>Menu</span></div>
+            <div class="key"><kbd>V</kbd><span>View</span></div>
+            <div class="key"><kbd>F10</kbd><span>Hide the figures in the corner</span></div>
+            <div class="key"><kbd>F12</kbd><span>Save a picture</span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- ================= SETTINGS ================= -->
+<div class="settings" id="settings" aria-hidden="true">
+  <header class="top drag">
+    <button class="back" id="closeSettings" aria-label="Back to home"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div class="wordmark sm">Settings</div>
+    <div class="grow"></div>
+    <label for="q" class="sr">Search settings</label>
+    <input id="q" class="search" placeholder="Search settings" spellcheck="false" autocomplete="off">
+  </header>
+  <div class="setbody">
+    <nav class="setnav" aria-label="Settings sections">
+      <button class="sn on" data-sec="general">General</button>
+      <button class="sn" data-sec="graphics">Graphics</button>
+      <button class="sn" data-sec="performance">Performance</button>
+      <button class="sn" data-sec="controls">Controls</button>
+      <button class="sn" data-sec="saves">Saves</button>
+      <button class="sn" data-sec="logs">Logs &amp; bug report</button>
+    </nav>
+    <section class="setmain" id="setMain"></section>
+  </div>
+</div>
+
+<!-- ================= DLSS (Neptune): NVIDIA's files on the player's word, then the choice ================= -->
+<div class="dlg" id="dlssDlg" hidden>
+  <div class="dlgcard" role="dialog" aria-modal="true" aria-labelledby="dlssTitle">
+    <div class="wtitle" id="dlssTitle">NVIDIA RTX card detected</div>
+    <div class="sub" id="dlssText"></div>
+    <div id="dlssBody"></div>
+    <div class="dlgfoot" id="dlssFoot"></div>
+  </div>
+</div>
+
+<!-- ================= Play before the shaders are prepared (Neptune) ================= -->
+<div class="dlg" id="warmDlg" hidden>
+  <div class="dlgcard" role="dialog" aria-modal="true" aria-labelledby="warmDlgTitle">
+    <div class="wtitle" id="warmDlgTitle">Shaders are not prepared for this build</div>
+    <div class="sub" id="warmDlgText"></div>
+    <label class="dlgtick"><input type="checkbox" id="warmNoAsk"> Don’t ask again for this build</label>
+    <div class="dlgfoot">
+      <button class="ghostbtn plain" id="warmClose">Cancel</button>
+      <button class="ghostbtn" id="warmAnyway">Play anyway</button>
+      <button class="primary lg" id="warmPrep">Prepare now</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= FIRST RUN ================= -->
+<div class="welcome" id="welcome" hidden>
+  <div class="wplanet wglow" aria-hidden="true"></div>
+  <div class="wcard drag-none" id="wcard">
+    <div class="whead">
+      <img src="neptune-vi-icon.svg" width="48" height="48" alt="">
+      <div><div class="wtitle">Welcome to Project Neptune VI</div><div class="sub">Three quick steps, then you can play.</div></div>
+    </div>
+    <ol class="steps" aria-label="Setup steps">
+      <li data-step="0" class="on"><b>1</b> · Your game dump</li>
+      <li data-step="1"><b>2</b> · Check your PC</li>
+      <li data-step="2"><b>3</b> · Prepare shaders</li>
+    </ol>
+    <div class="wpages"><div class="wtrack" id="wtrack">
+      <div class="wpage" id="w0"></div>
+      <div class="wpage" id="w1"></div>
+      <div class="wpage" id="w2"></div>
+    </div></div>
+    <div class="wfoot">
+      <div class="fine grow">Nothing is uploaded. Your game files stay on your PC.</div>
+      <button class="ghostbtn plain" id="wSkip">Skip</button>
+      <button class="primary lg" id="wNext">Continue</button>
+    </div>
+  </div>
+</div>
+
+<script src="home.js?v=17"></script>
+<script src="frame.js?v=2"></script>
+</body>
+</html>
