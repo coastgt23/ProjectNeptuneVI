@@ -5,6 +5,26 @@ param([switch]$Check)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 
+# Translated shaders and pipelines are cached on disk. A drive that is nearly full turns
+# the first run and every warm-up into a stall (or a failure). Say so before the long
+# build, and name the file that moves the cache; the file itself holds this PC's paths.
+function Test-CacheDrive {
+  $pin = Join-Path $root 'neptune-cache.txt'
+  $dir = Join-Path $env:LOCALAPPDATA 'Neptune\cache'
+  if (Test-Path $pin) {
+    $line = Get-Content $pin | Where-Object { $_.Trim() } | Select-Object -First 1
+    if ($line) { $dir = $line.Trim().Trim('"') }
+  }
+  try { $drive = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($dir)) } catch { return }
+  $name = $drive.TrimEnd('\', ':')
+  $free = (Get-PSDrive -Name $name -ErrorAction SilentlyContinue).Free
+  if ($null -ne $free -and $free -lt 10GB) {
+    Write-Host "`nNote: the shader cache drive $name has $([math]::Round($free / 1GB, 1)) GB free." -ForegroundColor Yellow
+    Write-Host '      A warm-up needs several GB. Put another folder on the first line of' -ForegroundColor Yellow
+    Write-Host "      $pin to keep the cache off this drive.`n" -ForegroundColor Yellow
+  }
+}
+
 # An install puts its folder on the machine's PATH, not this window's: read it again.
 function Update-Path {
   $env:PATH = [Environment]::GetEnvironmentVariable('PATH', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('PATH', 'User') +
@@ -27,6 +47,7 @@ function Install([string]$what, [string]$id, [string[]]$more = @()) {
 }
 
 Update-Path
+Test-CacheDrive
 $game = Join-Path $root 'target\release\victory.exe'
 # (Neptune) neptune-build.txt beside Neptune-Launcher.cmd: its first line is the folder of a victory.exe
 # built elsewhere (or that exe). Then that build is used, and no game is built or installed for here.

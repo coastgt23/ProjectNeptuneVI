@@ -64,12 +64,12 @@ extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) ->
                 let mut ps = std::mem::zeroed::<PAINTSTRUCT>();
                 let dc = BeginPaint(hwnd, &mut ps);
                 let bg = CreateSolidBrush(0x00_1a_14_12);
-                let mut all_r = RECT { left: 0, top: 0, right: W, bottom: H };
+                let all_r = RECT { left: 0, top: 0, right: W, bottom: H };
                 FillRect(dc, &all_r, bg);
                 DeleteObject(bg);
                 SetBkMode(dc, TRANSPARENT as i32);
                 SetTextColor(dc, 0x00_ff_ff_ff);
-                let mut line = |text: &str, top: i32| {
+                let line = |text: &str, top: i32| {
                     let mut r = RECT { left: 24, top, right: W - 24, bottom: top + 24 };
                     let t: Vec<u16> = text.encode_utf16().collect();
                     DrawTextW(dc, t.as_ptr(), t.len() as i32, &mut r, DT_LEFT | DT_SINGLELINE);
@@ -93,7 +93,6 @@ extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) ->
                 DeleteObject(fill);
                 SetTextColor(dc, 0x00_a0_a0_a0);
                 line("Built once per build; the game starts by itself.  Esc: skip", 122);
-                all_r.top = 0;
                 EndPaint(hwnd, &ps);
             }
             0

@@ -34,6 +34,9 @@ folder (`CARGO_TARGET_DIR`): put its folder on the first line of a `neptune-buil
 Ryzen 5 5600 / RTX 5070, 7-minute runs at about 9,000 draws a frame: 8.9 fps median, 6.1 fps in the
 slowest tenth. The thread that prepares submissions bounds the frame; the CPU is full while the card waits.
 
+This fork's performance changes, the switches they rely on and how to measure them are in
+[docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
 ---
 
 | Item                        | Detail                                                                                                                                                               |

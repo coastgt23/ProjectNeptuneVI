@@ -29,14 +29,25 @@ pub(super) fn own() -> bool {
 
 /// (Neptune) From how many KiB the runs a submission sends up are copied out of the CPU
 /// sides on `shadow::wide`'s threads as well as this one (`VICTORY_SEND_WIDE_KB=<KiB>`;
-/// unset, the default: from 4096, `shadow::copy_all`'s own line, as before). The submitting
-/// thread was 2.1-2.5 ms a frame taking 33-34 MB in about 300 runs (sp4), most submissions
-/// under 4 MiB, so the copies were all its own while the six helpers were 85 % idle. The
-/// pairs of short runs are written on `victory-under`'s threads either way. 256 is a fair
-/// value.
+/// unset: 256). The submitting thread was 2.1-2.5 ms a frame taking 33-34 MB in about 300
+/// runs (sp4), most submissions under 4 MiB. At the old 4096 threshold those copies were
+/// all its own while the six helpers were 85 % idle. 256 spreads them; `=4096` restores
+/// the old threshold and `=0` spreads every nonempty send. The pairs of short runs are
+/// written on `victory-under`'s threads either way. Both paths copy every byte once
+/// (`shadow::card_tests::copies_in_pieces_copy_every_byte`).
+const WIDE_KB: u64 = 256;
+
+/// The threshold from the variable, with the default when it is unset.
+fn parse_wide_kb(value: Option<&str>) -> Option<u64> {
+    match value {
+        None => Some(WIDE_KB),
+        Some(v) => v.trim().parse().ok(),
+    }
+}
+
 fn wide_kb() -> Option<u64> {
     static KB: OnceLock<Option<u64>> = OnceLock::new();
-    *KB.get_or_init(|| std::env::var("VICTORY_SEND_WIDE_KB").ok().and_then(|v| v.trim().parse().ok()))
+    *KB.get_or_init(|| parse_wide_kb(std::env::var("VICTORY_SEND_WIDE_KB").ok().as_deref()))
 }
 
 /// Runs up to this many bytes go as pairs.
@@ -385,5 +396,20 @@ impl Own {
     /// The memory, to be kept until the submission has run.
     pub(super) fn memory(self) -> Memory {
         self.memory
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_wide_kb;
+
+    /// The new default is what an unset variable asks for; a bad value leaves
+    /// the old single-threaded path (`wide_kb() == None`), as before.
+    #[test]
+    fn wide_threshold_default_and_overrides() {
+        assert_eq!(parse_wide_kb(None), Some(256));
+        assert_eq!(parse_wide_kb(Some("4096")), Some(4096));
+        assert_eq!(parse_wide_kb(Some(" 0 ")), Some(0));
+        assert_eq!(parse_wide_kb(Some("nonsense")), None);
     }
 }
