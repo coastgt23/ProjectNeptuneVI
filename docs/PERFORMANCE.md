@@ -61,6 +61,12 @@ once the file was cached, and reported a real host pipeline (`made 0 ... 1`). A 
 warm run then finished cleanly in 65 s (`32 made ... 0 ended their process`), where every
 child had previously been killed at 180 s.
 
+On a drive this full, the remaining 1,281 pipelines would still take about 15 minutes to
+warm before the title opens. The local launch script therefore sets `VICTORY_WARM_FIRST=0`
+to skip that blocking window; the game starts immediately and FSR still loads. This is not
+a repo default. Warm incrementally later with `victory.exe warm --used --limit 32` while the
+game is closed.
+
 ### Legacy batch launcher no longer fights the tuned preset
 
 `Start-Neptune.cmd` used to set `VICTORY_CACHE_DIR=%~dp0cache`, inside the repository;
