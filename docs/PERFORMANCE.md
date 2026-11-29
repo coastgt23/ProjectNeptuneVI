@@ -192,24 +192,38 @@ Nothing from it is usable as a Triton runtime or committed here.
 
 With that PC FidelityFX DLL, this build can fail to deserialize its FSR4 ACO compute
 pipeline cache (`0x80004001`), fall back to NewBE, and then reach a stock-title watchdog
-trap. The local run ended with `0xc0000005` at `triton-image-b99f876b74d4a77f.dll+0x2215c35`
-(a write to address 0); the title's own crash log showed the same RVA together with the ACO
-fallback messages for `FFX_FSR4_PASS_21` and the RCAS passes.
+trap. The first local run ended with `0xc0000005` at
+`triton-image-b99f876b74d4a77f.dll+0x2215c35` (a write to address 0); the title's own crash
+log showed the same RVA together with the ACO fallback messages for `FFX_FSR4_PASS_21` and
+the RCAS passes. With the first two traps patched, the next run reached `+0x23cf683`, the
+`"GPU Loc Sig"` callback in the same watchdog path.
 
 `apps/triton/src/fsr4_fallback.rs` adds an **opt-in** patch: with
-`TRITON_FSR4_FALLBACK=1`, the two traps at RVAs `0x2215c35` and `0x2215da9` are replaced
-with NOPs before the image is mapped. Both fall-throughs land on an instruction boundary
-and reach a normal `ret`; the second NOP deliberately covers `xor eax,eax` because the
-fall-through uses EAX as a loop counter. The retail build hash and the exact stock bytes are
-checked first, so another build is refused. Patched images go to
-`<cache>/images/fsr4-fallback/...` so they cannot collide with an unpatched copy of the same
-build. The launcher preset and `Start-Triton.cmd` leave this at `0`; the local launch
-script turns it on because it uses the PC DLL. To go back to the stock fail-fast, leave the
-variable unset or set it to `0`.
+`TRITON_FSR4_FALLBACK=1`, all seven verified poison writes are replaced with NOPs before
+the image is mapped:
 
-This avoids the crash, not the fallback itself: picture quality and frame time after NewBE
-takes over are not claimed as measured. A FidelityFX DLL/config that does not emit the ACO
-deserialization error remains the cleaner fix if one is available.
+| RVA | Site |
+|---|---|
+| `0x2215c35` | First FSR4 fallback trap |
+| `0x2215da9` | Second FSR4 fallback trap |
+| `0x23cf683` | `"GPU Loc Sig"` watchdog callback |
+| `0x258b000` | Standalone watchdog callback |
+| `0x29e0880` | Standalone watchdog callback |
+| `0x390e0c0` | Standalone watchdog callback |
+| `0x402ac70` | Standalone watchdog callback |
+
+Every fall-through lands on an instruction boundary and reaches ordinary code. The second
+NOP deliberately covers `xor eax,eax` because that fall-through uses EAX as a loop counter.
+The retail build hash and the exact stock bytes at all seven sites are checked before
+anything is written, so another build or already-patched image is refused. Patched images
+go to `<cache>/images/fsr4-fallback/...` so they cannot collide with an unpatched copy of
+the same build. The launcher preset and `Start-Triton.cmd` leave this at `0`; the local
+launch script turns it on because it uses the PC DLL. To go back to the stock fail-fast,
+leave the variable unset or set it to `0`.
+
+This avoids the observed crash sites, not the fallback itself: picture quality and frame
+time after NewBE takes over are not claimed as measured. A FidelityFX DLL/config that does
+not emit the ACO deserialization error remains the cleaner fix if one is available.
 
 ## Other knobs worth knowing
 

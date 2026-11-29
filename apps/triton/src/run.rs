@@ -93,11 +93,12 @@ pub fn run(
     }
     let original = std::fs::read(exe).with_context(|| format!("reading {}", exe.display()))?;
     let mut prepared = triton_loader::prepare(&original)?;
-    // Opt-in escape from the title's FSR4 ACO fallback fail-fast (crash at
-    // triton-image+0x2215c35 with a PC FidelityFX DLL). Off unless asked.
+    // Opt-in escape from the title's FSR4 ACO fallback fail-fast. The first
+    // crash was at triton-image+0x2215c35; with those traps patched, a later
+    // run reached +0x23cf683. Off unless asked.
     let fsr4_patched = fsr4_fallback::maybe_patch(&mut prepared)?;
     if fsr4_patched {
-        println!("fsr4         ACO fallback fail-fast patched (TRITON_FSR4_FALLBACK=1)");
+        println!("fsr4         7 watchdog poison sites patched (TRITON_FSR4_FALLBACK=1)");
     }
     let hash = prepared.original_hash.to_hex();
     let label = match triton_game::identify(&hash) {

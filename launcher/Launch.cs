@@ -303,7 +303,8 @@ sealed class Launch
         // (base, f6762b49d) the 16 GB PC mode
         ("TRITON_SMALL_HOST", "1", "spare upload memory kept at 128 MB instead of 768 (the 16 GB PC mode)"),
         // (local logs) With a PC FidelityFX DLL, FSR4 ACO cache deserialization can fail and the title
-        // hits a stock fail-fast at image+0x2215c35. Opt in to NOPing both traps; off unless needed.
+        // hits stock watchdog poison writes, including image+0x2215c35 and +0x23cf683. Opt in to
+        // NOPing all seven verified sites; off unless needed.
         ("TRITON_FSR4_FALLBACK", "0", "let the FSR4 ACO fallback continue instead of terminating the title"),
         ("TRITON_LOG", "warn", ""),
     ];
