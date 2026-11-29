@@ -91,6 +91,9 @@ pub fn run(jobs: Option<usize>, limit: Option<usize>, again: bool, used: bool, c
         println!("store {}", known::store_stamp());
         return Ok(());
     }
+    // The children each walk the same shader book. Read it once here so a
+    // cold cache does not make all of them wait on the same disk at once.
+    victory_gpu::pipeline::known::prime_shader_book(&dir);
     let chunks: Vec<&[usize]> = all.chunks(AT_ONCE).collect();
     let next = AtomicUsize::new(0);
     // When the last progress line was printed (ms since `began`).

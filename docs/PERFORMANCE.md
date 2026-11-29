@@ -47,6 +47,20 @@ open `warm-done.txt` failed with `os error 3`, and the pre-run pipeline warm-up 
 silently skipped. Both folders are now created before use, with a regression test
 (`warm::tests::a_fresh_cache_creates_the_pipelines_folder`).
 
+### Shader warm-up no longer stalls on a cold shader book
+
+`victory-gpu/src/pipeline/known.rs`: `walk_shaders` used a 37-byte read plus a file seek
+for every shader container. On a ~200 MB book that is millions of small I/Os; with eight
+warm children doing it at once, all of them sat in `PageIn` and the title never left
+"Preparing shaders". It now reads the book once and walks slices, like the pipeline-book
+scanner, keeping the same offsets and torn-end rule. `warm::run` also primes that file
+once before spawning the children, so their copies come from the OS file cache.
+
+`warm --these 0` went from hanging for 180 s on a cold cache to returning in about 0.5 s
+once the file was cached, and reported a real host pipeline (`made 0 ... 1`). A 32-pipeline
+warm run then finished cleanly in 65 s (`32 made ... 0 ended their process`), where every
+child had previously been killed at 180 s.
+
 ### Legacy batch launcher no longer fights the tuned preset
 
 `Start-Neptune.cmd` used to set `VICTORY_CACHE_DIR=%~dp0cache`, inside the repository;
@@ -85,6 +99,11 @@ For this machine the DLL was downloaded from AMD's signed v2.4.0 binary to
 `D:\Neptune\fsr\amd_fidelityfx_upscaler_dx12.dll` (57,664,272 bytes; SHA-256
 `AAD4FCCCCB29084A655F9A4F9F613BD22C8C03FB4A0F8840148CC6543B4CCACE`). It is referenced
 by launcher settings only; no vendor binary is committed.
+
+A local `Xbox-DEV-2021.04---Microsoft-GDK-QFE-5-10.0.19041.6129` download was inspected.
+It is `MicrosoftGDK` (the PC Game Pass SDK), not `GDKX` (the console extensions), and its
+tools ZIPs are truncated. The valid docs ZIP contains only `GDK.chm` and `readme.txt`.
+Nothing from it is usable as a Neptune runtime or committed here.
 
 ## Other knobs worth knowing
 
@@ -147,8 +166,10 @@ cargo test --workspace --all-targets
 ```
 
 This is a build-environment issue, not a runtime change. Debug info is only needed for
-symbol-level crash reports; the checked-in release binary keeps its `line-tables-only`
-debug setting.
+symbol-level crash reports; when C: is this full, build with
+`CARGO_PROFILE_RELEASE_DEBUG=0` and a `CARGO_TARGET_DIR` on another drive. The checked-in
+binary was built that way, so it has no PDB; the manifest's `line-tables-only` setting
+still applies to builds with enough space.
 
 ## Limits of this fork's testing here
 

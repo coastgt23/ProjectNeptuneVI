@@ -149,22 +149,26 @@ fn flush() {
 /// Calls `f` with each container's stage, hash, place and length; where the
 /// last whole one ends.
 fn walk_shaders(dir: &Path, mut f: impl FnMut(u8, [u8; 32], u64, u32)) -> u64 {
-    let Ok(file) = std::fs::File::open(dir.join(SHADERS)) else { return 0 };
-    let len = file.metadata().map_or(0, |m| m.len());
-    let mut file = std::io::BufReader::new(file);
-    let mut at = 0;
-    let mut head = [0u8; 37];
-    while file.read_exact(&mut head).is_ok() {
-        let size = u32::from_le_bytes([head[33], head[34], head[35], head[36]]);
-        if at + 37 + u64::from(size) > len || file.seek_relative(i64::from(size)).is_err() {
+    // Reading the book once matters: the old form did a 37-byte read and then a
+    // seek for every container. On a ~200 MB book that is millions of seeks,
+    // repeated in every warm child; the children sat in PageIn and the game
+    // never got past "Preparing shaders". walk_pipelines already reads its
+    // book into memory and walks slices; do the same here. The bytes, order,
+    // offsets and torn-end rule are unchanged.
+    let bytes = std::fs::read(dir.join(SHADERS)).unwrap_or_default();
+    let (mut at, mut n) = (0usize, 0u64);
+    while let Some(head) = bytes.get(at..at + 37) {
+        let size = u32::from_le_bytes([head[33], head[34], head[35], head[36]]) as usize;
+        let Some(end) = at.checked_add(37).and_then(|p| p.checked_add(size)) else { break };
+        if end > bytes.len() {
             break;
         }
         let mut hash = [0; 32];
         hash.copy_from_slice(&head[1..33]);
-        f(head[0], hash, at + 37, size);
-        at += 37 + u64::from(size);
+        f(head[0], hash, n + 37, size as u32);
+        (at, n) = (end, n + 37 + size as u64);
     }
-    at
+    n
 }
 
 /// Calls `f` with each pipeline's number and entry; where the last whole one
@@ -179,6 +183,13 @@ fn walk_pipelines(dir: &Path, mut f: impl FnMut(usize, &[u8])) -> u64 {
         (at, n) = (at + 4 + size, n + 1);
     }
     at as u64
+}
+
+/// Pull the shader book into the OS file cache once before the warm children
+/// read it. Eight children opening a cold ~200 MB book at once all waited on
+/// the same disk; one read first makes their own scans come from memory.
+pub fn prime_shader_book(dir: &Path) {
+    let _ = std::fs::read(dir.join(SHADERS));
 }
 
 /// How many pipelines are known in `dir`.
