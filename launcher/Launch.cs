@@ -202,6 +202,13 @@ sealed class Launch
     string? Pinned(string name) => new[] { Tree, S("neptuneDir"), Bundled }.Where(d => d.Length > 0).Select(d => Path.Combine(d, name))
         .Where(File.Exists).Select(f => { try { return File.ReadLines(f).FirstOrDefault()?.Trim().Trim('"') ?? ""; } catch { return ""; } })
         .FirstOrDefault(l => l.Length > 0);
+    // The same cache folder Env uses, so the free-space readout is for the drive the
+    // shader cache will fill, not whichever drive happens to hold the game dump.
+    string CacheDir()
+    {
+        var pinned = Pinned("neptune-cache.txt");
+        return WinPath(pinned ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Neptune", "cache"));
+    }
     public string? ReleaseDir()
     {
         if (File.Exists(Path.Combine(Bundled, "victory.exe"))) return Bundled;
@@ -385,9 +392,8 @@ sealed class Launch
         console.AddRange(["--console", B("seriesX", false) ? "series-x" : "series-s"]);
         // neptune-cache.txt beside Neptune-Launcher.cmd (or the release, or the chosen Neptune folder): one line, the
         // cache folder (a PC whose C: is full). (Neptune) beside Neptune-Launcher.cmd was not looked at before.
-        var pinned = Pinned("neptune-cache.txt");
         if (!env.ContainsKey("VICTORY_CACHE_DIR"))
-            env["VICTORY_CACHE_DIR"] = WinPath(pinned ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Neptune", "cache"));
+            env["VICTORY_CACHE_DIR"] = CacheDir();
         env["VICTORY_GAME_DIR"] = WinPath(Path.GetDirectoryName(Path.GetFullPath(S("game")))!);
         // "Save video memory", for every build: the team's sets are tuned for 16 GB cards, and on a
         // smaller one these two are what to lower first (unset: Neptune's own choice)
@@ -701,7 +707,12 @@ sealed class Launch
         string gpu = "", driver = ""; long vram = 0, ram = 0, ramFree = 0, disk = -1;
         try { Gpu(ref gpu, ref driver, ref vram); } catch { }
         try { Memory(ref ram, ref ramFree); } catch { }
-        try { if (File.Exists(S("game"))) disk = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(S("game")))!).AvailableFreeSpace; } catch { }
+        try
+        {
+            var root = Path.GetPathRoot(Path.GetFullPath(CacheDir()));
+            if (!string.IsNullOrEmpty(root) && Directory.Exists(root)) disk = new DriveInfo(root).AvailableFreeSpace;
+        }
+        catch { }
         app.Post(new JsonObject { ["type"] = "pc", ["gpu"] = gpu, ["driver"] = driver, ["vram"] = vram, ["ram"] = ram, ["ramFree"] = ramFree, ["disk"] = disk,
             ["cpu"] = Environment.ProcessorCount, ["rtx"] = Streamline.RtxGeneration(gpu) });
     }

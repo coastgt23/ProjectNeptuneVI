@@ -71,6 +71,12 @@ opt-level = 2
 
 [profile.release]
 debug = "line-tables-only"
+# The submission path is CPU-bound. Whole-program inlining across the hot
+# crates and one codegen unit per crate buys speed without changing behaviour.
+# It makes release builds slower and larger to link, so low-space machines
+# should keep the checked-in binary or build with `cargo clean` first.
+lto = "thin"
+codegen-units = 1
 
 # The development build: release code generation plus the `diagnostics`
 # feature (`cargo build --profile diag -p victory --features diagnostics`),

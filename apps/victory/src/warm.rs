@@ -29,8 +29,16 @@ const LONGEST: Duration = Duration::from_secs(180);
 const SLOW_MS: f64 = 1000.0;
 
 fn folder() -> Result<PathBuf> {
-    let cfg = victory_core::Config::load()?;
-    Ok(cfg.cache_subdir("shaders")?.with_file_name("pipelines"))
+    folder_from(&victory_core::Config::load()?)
+}
+
+/// Both folders are made here: `cache_subdir("shaders")` alone only created
+/// the shaders folder, then `with_file_name("pipelines")` named a folder that
+/// did not exist on a fresh cache. Opening `warm-done.txt` in it failed before
+/// the game even started (`preparing shaders: ... os error 3`).
+fn folder_from(cfg: &victory_core::Config) -> Result<PathBuf> {
+    cfg.cache_subdir("shaders")?;
+    cfg.cache_subdir("pipelines")
 }
 
 /// `count`: only the first line, nothing made (`victory warm --count`, the launcher's question).
@@ -233,4 +241,25 @@ fn make(dir: &Path, these: &str) -> Result<()> {
     // Without what a run's end does (nothing to save, the host's threads).
     let _ = out.flush();
     std::process::exit(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::folder_from;
+
+    /// A brand-new cache has both folders before any file in them is opened.
+    #[test]
+    fn a_fresh_cache_creates_the_pipelines_folder() {
+        let root = std::env::temp_dir().join(format!("victory-warm-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let cfg = victory_core::Config {
+            cache_dir: root.clone(),
+            ..Default::default()
+        };
+        let dir = folder_from(&cfg).unwrap();
+        assert_eq!(dir, root.join("pipelines"));
+        assert!(dir.is_dir());
+        assert!(root.join("shaders").is_dir());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

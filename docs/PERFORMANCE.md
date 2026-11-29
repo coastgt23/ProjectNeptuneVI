@@ -32,6 +32,60 @@ names the file that moves the cache.
 Removed two dead statements in `victory-gpu/src/preparing.rs` (an unused `mut` and an
 assignment that was overwritten before it was read).
 
+### Release codegen tuned for the CPU-bound submission path
+
+`Cargo.toml`: the release profile now uses thin LTO and one codegen unit per crate.
+This lets the hot submit/translate functions inline across crate boundaries without
+changing behaviour. It makes release builds slower and needs more disk while linking;
+on a low-space machine use the checked-in binary or `cargo clean` before rebuilding.
+
+### Fresh-cache warm-up no longer fails before the game starts
+
+`apps/victory/src/warm.rs`: `folder()` used to create `<cache>/shaders`, then return the
+sibling `<cache>/pipelines`, which did not exist on a fresh cache. Its first attempt to
+open `warm-done.txt` failed with `os error 3`, and the pre-run pipeline warm-up was
+silently skipped. Both folders are now created before use, with a regression test
+(`warm::tests::a_fresh_cache_creates_the_pipelines_folder`).
+
+### Legacy batch launcher no longer fights the tuned preset
+
+`Start-Neptune.cmd` used to set `VICTORY_CACHE_DIR=%~dp0cache`, inside the repository;
+`Config::cache_subdir` rejects that path through `ensure_outside_repo`, so the script
+could fail before the game started. It now defaults to `%LOCALAPPDATA%\Neptune\cache`.
+Its stale `INDIRECT_WINDOW=1`, `INDIRECT_BATCH=2`, `CARD_AWAKE=1` and `AMBIENT=0.8`
+values are aligned with the launcher's measured safe set, DLSS/frame generation are no
+longer forced on cards without RTX support, and the remaining preset switches are
+spelled out so the script matches `launcher/Launch.cs`. Local overrides in
+`neptune.local.cmd` still win.
+
+### The launcher reports free space on the cache drive
+
+`launcher/Launch.cs`: the PC-info panel used to report free space on the **game** drive
+even when `neptune-cache.txt` pinned the cache to a different one. It now computes the
+same cache path the run uses and reports that drive's free space.
+
+## GDKs and upscaling
+
+An Xbox GDK is not a performance DLL that can be dropped into a PC build. The public
+[Microsoft GDK](https://github.com/microsoft/GDK) is for Win32 PC Game Pass development;
+the console extensions (GDKX, Xbox graphics driver and shader compiler) are only under
+an NDA Xbox program. The title dump contains `libHttpClient.GDK.dll`, which is an HTTP
+client library, not the console game runtime. Replacing Neptune's HLE of
+`xgameruntime.dll`, `d3d12_xs.dll` and friends with PC GDK binaries would be both
+unlicensed for this use and API-incompatible.
+
+The realistic legal boost on cards without RTX/DLSS is AMD FSR. The launcher accepts a
+player-supplied PC `amd_fidelityfx_upscaler_dx12.dll` (Settings › Graphics, or
+`VICTORY_FSR_DLL`). AMD publishes signed binaries in the FidelityFX SDK's
+`Kits/FidelityFX/signedbin`. Keep that DLL outside the repository: this project's asset
+policy forbids committing vendor binaries. The dump's
+`amd_fidelityfx_upscaler_xbox.dll` is the console build and is not that file.
+
+For this machine the DLL was downloaded from AMD's signed v2.4.0 binary to
+`D:\Neptune\fsr\amd_fidelityfx_upscaler_dx12.dll` (57,664,272 bytes; SHA-256
+`AAD4FCCCCB29084A655F9A4F9F613BD22C8C03FB4A0F8840148CC6543B4CCACE`). It is referenced
+by launcher settings only; no vendor binary is committed.
+
 ## Other knobs worth knowing
 
 These are upstream switches; the defaults are the result of upstream measurements and
@@ -48,6 +102,25 @@ were **not** changed here. Full descriptions live beside their definitions.
 
 Do not change several at once. Each new variable should be A/B tested against the
 unchanged build on the same hardware.
+
+A static audit of upstream comments and measurements found **no further default worth
+flipping on this hardware**. The strongest evidence says the card, not the submit
+thread's efficiency, often sets the frame rate, so upstream's other wins are conditional.
+These switches are deliberately left alone:
+
+| Variable | Why not |
+|---|---|
+| `VICTORY_SEND_BAR=1` | Card copies get faster, but the submitting thread goes from 3 to 8-9 ms. Wrong side of the bottleneck. |
+| `VICTORY_CARD_WINDOWS_MB=3072` | Took a 16 GB card over budget; dangerous on 6 GB. |
+| `VICTORY_LIST_IDLE_WHOLE=1` | Faster, but about 0.7 GB more shared memory on small hosts. |
+| `VICTORY_INDIRECT_WINDOW=1` | Produced visible patches in one upstream A/B; dispatch waits are unresolved. |
+| `VICTORY_CARD_AWAKE=1` | Measured slower when the card is busy; safe launcher preset has it off. |
+| `VICTORY_EARLY_ALL=1` | Makes all ~84,000 pipelines inside the title; ends in the driver compiler. |
+
+The launcher's already-enabled `PRELUDE_WIDE`, `WIDE_HELP`, `CARD_STEPS_LEAN`,
+`CARD_STEPS_BESIDE`, `MERGE_ONCE` and `CARD_SEND_ONE_EXECUTE` came from a measured team
+set (12.1 to 13.9 fps on a different CPU/GPU). They are kept as the tuned preset, but
+not claimed as measured on this GTX 1660 SUPER.
 
 ## Measuring on your own machine
 
