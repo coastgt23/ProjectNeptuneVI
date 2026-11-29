@@ -1434,6 +1434,21 @@ mod relay_tests {
 
 /// Snapshot memory kept for reuse (already touched, so no page faults).
 static POOL: Mutex<Vec<Vec<u8>>> = Mutex::new(Vec::new());
+/// Normal byte cap on the idle snapshot pool.
+const KEPT: usize = 512 << 20;
+/// Idle snapshot capacity kept while the host is under memory pressure.
+/// A smaller cap would save more, but the pool exists to avoid fresh kernel
+/// allocations and the page faults of filling them (`TRITON_SNAPSHOT_POOL`);
+/// 128 MiB is a conservative trim, not a change to live snapshots.
+const PRESSURED_KEPT: usize = 128 << 20;
+const PRESSURED_MOST: usize = 128;
+
+/// Whether a pressured host trims its idle snapshot pool (on unless
+/// `TRITON_SNAPSHOT_TRIM=0`).
+fn snapshot_trim() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("TRITON_SNAPSHOT_TRIM").is_none_or(|v| v != "0"))
+}
 
 /// An empty buffer with room for `n` bytes, from the pool if it has one
 /// of about that size: a small copy's snapshot took the 174 MB buffer kept
@@ -1470,26 +1485,120 @@ fn snapshots_kept() -> usize {
     *MOST.get_or_init(|| std::env::var("TRITON_SNAPSHOT_POOL").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(1024))
 }
 
-/// Returns a snapshot buffer to the pool: at most [`snapshots_kept`] kept,
-/// the largest, and of those the largest one and the next ones up to `KEPT`
-/// bytes in all.
-fn give_back(v: Vec<u8>) {
-    const KEPT: usize = 512 << 20;
-    let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
-    pool.push(v);
-    pool.sort_by_key(|v| std::cmp::Reverse(v.capacity()));
+/// `(most buffers, most bytes)` for the idle pool. Under pressure the fork
+/// keeps only a small reuse set; this cannot touch a snapshot a list still
+/// holds or a copy already sent to the card.
+fn snapshot_limits_from(pressured: bool, trim: bool, most: usize) -> (usize, usize) {
+    if pressured && trim {
+        (most.min(PRESSURED_MOST), PRESSURED_KEPT.min(KEPT))
+    } else {
+        (most, KEPT)
+    }
+}
+
+fn snapshot_limits(pressured: bool) -> (usize, usize) {
+    snapshot_limits_from(pressured, snapshot_trim(), snapshots_kept())
+}
+
+/// Whether the current pressure state should use the smaller snapshot cap.
+fn pressured_snapshots() -> bool {
+    snapshot_trim() && (crate::residency::pressured() || crate::residency::critical_commit())
+}
+
+/// How many of `pool` (sorted largest first) the caps keep. As before, the
+/// largest buffer stays even when it alone crosses the byte cap: taking it
+/// back later would cost more page faults than the bytes it reserves.
+fn kept_count(pool: &[Vec<u8>], most: usize, bytes: usize) -> usize {
     let (mut kept, mut total) = (0, 0usize);
-    for v in pool.iter().take(snapshots_kept()) {
+    for v in pool.iter().take(most) {
         total = total.saturating_add(v.capacity());
-        if kept > 0 && total > KEPT {
+        if kept > 0 && total > bytes {
             break;
         }
         kept += 1;
     }
+    kept
+}
+
+/// Since the start: idle snapshot buffers and bytes dropped under pressure.
+static SNAPSHOT_TRIMMED: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
+
+/// Called by the once-a-second sweep: drops idle snapshot buffers while the
+/// host is under memory pressure. `TRITON_SNAPSHOT_TRIM=0` disables it.
+pub(crate) fn trim_snapshots_pressured() {
+    if !pressured_snapshots() {
+        return;
+    }
+    let (most, bytes) = snapshot_limits(true);
+    let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+    if pool.is_empty() {
+        return;
+    }
+    pool.sort_by_key(|v| std::cmp::Reverse(v.capacity()));
+    let kept = kept_count(&pool, most, bytes);
+    let gone = pool.split_off(kept);
+    let dropped_count = gone.len() as u64;
+    let dropped_bytes: u64 = gone.iter().map(|v| v.capacity() as u64).sum();
+    // (Given back to the kernel without the lock: milliseconds.)
+    drop(pool);
+    drop(gone);
+    if dropped_count != 0 {
+        SNAPSHOT_TRIMMED[0].fetch_add(dropped_count, Ordering::Relaxed);
+        SNAPSHOT_TRIMMED[1].fetch_add(dropped_bytes, Ordering::Relaxed);
+    }
+}
+
+/// For the diagnostics memory line: idle snapshot buffers and bytes dropped
+/// under pressure since the start.
+#[cfg(feature = "diagnostics")]
+pub(crate) fn trimmed() -> [u64; 2] {
+    [
+        SNAPSHOT_TRIMMED[0].load(Ordering::Relaxed),
+        SNAPSHOT_TRIMMED[1].load(Ordering::Relaxed),
+    ]
+}
+
+/// Returns a snapshot buffer to the pool: at most [`snapshots_kept`] kept
+/// (fewer while the host is pressured), the largest, and of those the
+/// largest one and the next ones up to the byte cap in all.
+fn give_back(v: Vec<u8>) {
+    let (most, bytes) = snapshot_limits(pressured_snapshots());
+    let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+    pool.push(v);
+    pool.sort_by_key(|v| std::cmp::Reverse(v.capacity()));
+    let kept = kept_count(&pool, most, bytes);
     // (Given back to the kernel without the lock: milliseconds.)
     let gone = pool.split_off(kept);
     drop(pool);
     drop(gone);
+}
+
+#[cfg(test)]
+mod snapshot_pool_tests {
+    use super::{KEPT, PRESSURED_KEPT, kept_count, snapshot_limits_from};
+
+    #[test]
+    fn pressure_only_lowers_the_idle_snapshot_cap() {
+        assert_eq!(snapshot_limits_from(false, true, 1024), (1024, KEPT));
+        assert_eq!(snapshot_limits_from(true, false, 1024), (1024, KEPT));
+        assert_eq!(snapshot_limits_from(true, true, 1024), (128, PRESSURED_KEPT));
+        // A user's smaller reuse pool is never made larger.
+        assert_eq!(snapshot_limits_from(true, true, 8), (8, PRESSURED_KEPT));
+    }
+
+    #[test]
+    fn kept_snapshot_buffers_respect_both_caps() {
+        let pool: Vec<Vec<u8>> = [64usize, 32, 16, 8]
+            .into_iter()
+            .map(|mb| Vec::with_capacity(mb << 20))
+            .collect();
+        assert_eq!(kept_count(&pool, 4, KEPT), 4);
+        assert_eq!(kept_count(&pool, 2, KEPT), 2);
+        // The largest buffer stays even when it alone crosses the byte cap.
+        assert_eq!(kept_count(&pool, 4, 80 << 20), 1);
+        assert_eq!(kept_count(&pool, 4, 100 << 20), 2);
+        assert_eq!(kept_count(&pool, 0, KEPT), 0);
+    }
 }
 
 const NOT_WATCHED: u8 = 2;

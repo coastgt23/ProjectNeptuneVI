@@ -72,6 +72,21 @@ This is log-level cleanup, not a claim that the unknown pipeline methods or the 
 cap were fixed. The launcher's Diagnostics panel shows the raw counts so they cannot be
 forgotten.
 
+### Pressure-gated snapshot buffer trim
+
+`shadow.rs` keeps up to 512 MiB of already-touched snapshot buffers for reuse. On this
+15.3 GiB host the once-a-second sweep was already dropping spare scratch, staging and
+idle textures under pressure, but the snapshot pool stayed at its normal cap. The sweep
+now drops idle snapshot buffers to 128 buffers / 128 MiB while
+`residency::pressured()` or `critical_commit()` is true, and `give_back()` uses the same
+cap while pressured so the pool does not immediately refill. Only returned, idle
+`Vec<u8>` buffers are dropped: live snapshots, submitted lists and card-buffer policy
+are untouched.
+
+Rollback: set `TRITON_SNAPSHOT_TRIM=0`. The diagnostics memory line reports how many
+buffers and bytes were dropped under pressure. No FPS gain is claimed without an A/B
+capture (`TRITON_RECORD`).
+
 ### Project Triton VI rebrand keeps old settings working
 
 The product, docs, launcher, binary and `VICTORY_*` switches are now `Triton` and
@@ -209,6 +224,7 @@ were **not** changed here. Full descriptions live beside their definitions.
 | `TRITON_INDIRECT_BATCH` | `1` | `2` batches dispatches too; upstream leaves it off until a title's waits are known. |
 | `TRITON_SEND_BAR` | off | Faster card copies, but 8-9 ms a frame on the submitting thread; a loss while the card waits. |
 | `TRITON_CARD_BUFFERS_MB` | unset | The launcher's "Save video memory" sets 1024 for small cards. |
+| `TRITON_SNAPSHOT_TRIM` | on | Drops idle snapshot reuse buffers under host memory pressure; `0` keeps the old cap. |
 
 Do not change several at once. Each new variable should be A/B tested against the
 unchanged build on the same hardware.
