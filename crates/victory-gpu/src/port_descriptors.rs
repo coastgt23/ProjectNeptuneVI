@@ -354,19 +354,34 @@ pub(crate) fn missed(index: u32, handle: u64, view: bool, tabled: bool) {
     let n = CHECKED[1].fetch_add(1, Relaxed);
     MISSED_ALL.fetch_add(1, Relaxed);
     let rip = a.writers.get(((handle - a.start) >> 16) as usize).map_or(0, |w| w.load(Relaxed));
-    let (base, size) = (IMAGE[0].load(Relaxed), IMAGE[1].load(Relaxed));
-    let writer = if rip >= base && rip < base + size { format!("title+{:#x}", rip - base) } else if rip != 0 { format!("{rip:#x} (not the title's)") } else { "not known (no fault on its block)".into() };
+    // The histogram is diagnostic only. Key it by the instruction pointer and
+    // format a name only for the sampled warning and the once-a-second line:
+    // with `CHECK=all` this runs for hundreds of slots a frame, and a String
+    // plus a clone per slot showed up on the heap-sync thread.
     {
         let mut by = WRITERS.lock().unwrap_or_else(|e| e.into_inner());
-        *by.entry(writer.clone()).or_default() += 1;
+        *by.entry(rip).or_default() += 1;
     }
     if n < 20 || n.is_power_of_two() {
+        let writer = writer_name(rip);
         tracing::warn!(
             slot = index,
             handle = format_args!("{handle:#x}"),
             %writer,
             "renderer port 2: a view record in the title's heap that no store told of (found by the fallback; made now)"
         );
+    }
+}
+
+/// The place in the title's code that last faulted on a block, as a name.
+fn writer_name(rip: usize) -> String {
+    let (base, size) = (IMAGE[0].load(Relaxed), IMAGE[1].load(Relaxed));
+    if rip >= base && rip < base + size {
+        format!("title+{:#x}", rip - base)
+    } else if rip != 0 {
+        format!("{rip:#x} (not the title's)")
+    } else {
+        "not known (no fault on its block)".into()
     }
 }
 
@@ -510,7 +525,8 @@ pub(crate) static CHECKED: [AtomicU64; 6] = [const { AtomicU64::new(0) }; 6];
 /// Since the start: view records the fallback found that no mark told of.
 static MISSED_ALL: AtomicU64 = AtomicU64::new(0);
 /// Since the start: the missed records by the place that last faulted on their block.
-static WRITERS: std::sync::Mutex<std::collections::BTreeMap<String, u64>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+/// Keyed by instruction pointer; names are made only for the frame line.
+static WRITERS: std::sync::Mutex<std::collections::BTreeMap<usize, u64>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
 /// Since the start: slots taken, of them marked by our calls; pages checked.
 static ALL: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
 
@@ -533,9 +549,10 @@ pub(crate) fn line(frames: f64) {
     }
     let writers = {
         let by = WRITERS.lock().unwrap_or_else(|e| e.into_inner());
-        let mut v: Vec<(&String, &u64)> = by.iter().collect();
-        v.sort_by(|a, b| b.1.cmp(a.1));
-        v.iter().take(6).map(|(w, n)| format!("{w} {n}")).collect::<Vec<_>>().join(", ")
+        let mut v: Vec<(usize, u64)> = by.iter().map(|(&rip, &n)| (rip, n)).collect();
+        // Old order: count descending, then the formatted name ascending.
+        v.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| writer_name(a.0).cmp(&writer_name(b.0))));
+        v.into_iter().take(6).map(|(rip, n)| format!("{} {}", writer_name(rip), n)).collect::<Vec<_>>().join(", ")
     };
     tracing::info!(
         "renderer port 2 (VICTORY_PORT_DESCRIPTORS=1) per frame: {:.0} slots told (of them {:.0} marked by our calls, the rest by the title's {} patched stores) in {:.1} takings, {:.3} ms taking; \

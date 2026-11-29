@@ -278,8 +278,12 @@ sealed class Launch
         ("VICTORY_FRAME_INTERVAL_MS", "16.667", "the title's 60 fps setting (videos keep their own rate)"),
         ("VICTORY_PORT_GUARD", "1", "renderer port 6: guards opened under a shared lock"),
         ("VICTORY_PORT_DESCRIPTORS", "1", "renderer port 2: the title's descriptor stores tell their slots, no look through its heap"),
-        ("VICTORY_PORT_DESCRIPTORS_CHECK", "all", "port 2's fallback checks every table"),
-        ("VICTORY_PORT_DESCRIPTORS_EVERY", "1", "port 2's fallback runs every frame"),
+        // (local logs) CHECK=all + EVERY=1 rescans ~290 heap pages at every sync: 90 unmarked
+        // slots in a minute, 15-25 ms a frame upstream, and the same pop-in flicker as the
+        // 16-page/8-frame fallback. Keep the code's conservative defaults; set both back to
+        // all/1 only for an A/B of a specific visual problem.
+        ("VICTORY_PORT_DESCRIPTORS_CHECK", "16", "port 2's fallback checks up to 16 written heap pages a sync"),
+        ("VICTORY_PORT_DESCRIPTORS_EVERY", "8", "port 2's fallback asks the write watch every 8 frames"),
         ("VICTORY_DYNAMIC_WAIT_MS", "30", "a descriptor table that finds no free slots waits for them instead of dropping its draw"),
         ("VICTORY_PIPELINE_BOOK", "1", "the pipelines a run uses are written down; Warm shaders then makes them all ahead"),
         ("VICTORY_RAW_TWIN_OFF16", "3", "a buffer view between two multiples of 16 bytes gets its own dwords, not an empty one (cards not AMD's; under test)"),
@@ -296,6 +300,9 @@ sealed class Launch
         ("VICTORY_CARD_SEND_ONE_EXECUTE", "1", "a card send in one execute call"),
         // (base, f6762b49d) the 16 GB PC mode
         ("VICTORY_SMALL_HOST", "1", "spare upload memory kept at 128 MB instead of 768 (the 16 GB PC mode)"),
+        // (local logs) With a PC FidelityFX DLL, FSR4 ACO cache deserialization can fail and the title
+        // hits a stock fail-fast at image+0x2215c35. Opt in to NOPing both traps; off unless needed.
+        ("VICTORY_FSR4_FALLBACK", "0", "let the FSR4 ACO fallback continue instead of terminating the title"),
         ("VICTORY_LOG", "warn", ""),
     ];
     public static List<(string name, string value, string note)> Preset(string? _) => [.. Switches];

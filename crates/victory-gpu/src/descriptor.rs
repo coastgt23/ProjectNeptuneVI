@@ -446,12 +446,13 @@ pub(crate) fn sync_heaps() {
         let began = std::time::Instant::now();
         let copied = host.copied_begin(step as usize);
         let samplers = heap.samplers();
-        let found: Vec<std::sync::Mutex<SyncPart>> = parts.chunks(pages_a_job).map(|_| Default::default()).collect();
+        let chunks: Vec<&[(usize, usize, bool)]> = parts.chunks(pages_a_job).collect();
+        let found: Vec<std::sync::Mutex<SyncPart>> = chunks.iter().map(|_| Default::default()).collect();
         crate::land::each_view(true, found.len(), &|n| {
             let mut out = SyncPart::default();
             let mut page_bytes: Vec<u8> = Vec::new();
             let mut changed: Vec<u32> = Vec::new();
-            for &(from, to, check) in parts.chunks(pages_a_job).nth(n).unwrap_or_default() {
+            for &(from, to, check) in chunks[n] {
                 let checking = check.then(std::time::Instant::now);
                 // The page's records are read through the kernel, into a
                 // copy: a page the title unmaps meanwhile fails the read

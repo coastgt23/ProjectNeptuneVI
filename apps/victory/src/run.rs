@@ -2,7 +2,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 
-use crate::{Console, Unimplemented, native_1440p};
+use crate::{Console, Unimplemented, fsr4_fallback, native_1440p};
 
 #[cfg(any(windows, test))]
 const SKIP_CPU_CHECK_ENV: &str = "VICTORY_SKIP_CPU_CHECK";
@@ -93,6 +93,12 @@ pub fn run(
     }
     let original = std::fs::read(exe).with_context(|| format!("reading {}", exe.display()))?;
     let mut prepared = victory_loader::prepare(&original)?;
+    // Opt-in escape from the title's FSR4 ACO fallback fail-fast (crash at
+    // victory-image+0x2215c35 with a PC FidelityFX DLL). Off unless asked.
+    let fsr4_patched = fsr4_fallback::maybe_patch(&mut prepared)?;
+    if fsr4_patched {
+        println!("fsr4         ACO fallback fail-fast patched (VICTORY_FSR4_FALLBACK=1)");
+    }
     let hash = prepared.original_hash.to_hex();
     let label = match victory_game::identify(&hash) {
         Some(build) => format!("{} ({hash})", build.label),
@@ -149,6 +155,15 @@ pub fn run(
         }
     } else {
         cfg.cache_subdir("images")?
+    };
+    // The patched image has the same original build hash as the stock one.
+    // Keep it in its own subfolder so a previous unpatched copy cannot be
+    // loaded instead of the one just prepared.
+    let images = if fsr4_patched {
+        let variant = images.file_name().and_then(|s| s.to_str()).unwrap_or("images");
+        cfg.cache_subdir(&format!("images/fsr4-fallback/{variant}"))?
+    } else {
+        images
     };
     victory_hle::modules::d3d12x::use_shader_cache(cfg.cache_subdir("shaders")?);
     let image = victory_loader::load(&prepared, &images)?;

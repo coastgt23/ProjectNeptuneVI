@@ -6,6 +6,7 @@
 mod census;
 #[cfg(windows)]
 mod discord;
+mod fsr4_fallback;
 mod inspect;
 mod native_1440p;
 #[cfg(all(windows, feature = "diagnostics"))]

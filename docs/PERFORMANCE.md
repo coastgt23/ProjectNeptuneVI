@@ -21,6 +21,29 @@ once for every piece size.
 Rollback: set `VICTORY_SEND_WIDE_KB=4096` for the old threshold, or `=0` to spread every
 nonempty send. An unparsable value keeps the single-threaded path, as before.
 
+### Descriptor fallback returns to its measured defaults
+
+`launcher/Launch.cs` and `Start-Neptune.cmd` used to force
+`VICTORY_PORT_DESCRIPTORS_CHECK=all` and `VICTORY_PORT_DESCRIPTORS_EVERY=1`. That rescans
+every changed 64 KiB heap page at every sync: roughly 290 pages, 600,000 slots and
+15-25 ms a frame on the heap-sync thread in upstream's own measurements. The local run
+logged 90 unmarked view records in one minute under that preset. Upstream notes that the
+16-page / 8-frame fallback had the same pop-in flicker, so the full scan bought no visible
+correctness. Both launchers now explicitly set `CHECK=16` and `EVERY=8`, the code defaults.
+
+Two hot-path costs in the fallback were also removed in `victory-gpu`:
+
+- `port_descriptors.rs`: the miss histogram used to allocate and clone a formatted writer
+  string on every miss even when the warning was not sampled. It now keys the histogram by
+  instruction pointer and formats a name only for the sampled warning and the once-a-second
+  summary.
+- `descriptor.rs`: the parallel sync jobs walked `parts.chunks(...).nth(n)` for every job;
+  the chunks are now built once and indexed.
+
+Rollback for an A/B of a specific visual problem: set
+`VICTORY_PORT_DESCRIPTORS_CHECK=all` and `VICTORY_PORT_DESCRIPTORS_EVERY=1` before launch.
+No frame-time gain is claimed on this machine without a capture.
+
 ### Setup warns about a full cache drive
 
 `launcher/setup.ps1` now checks the free space on the drive holding `VICTORY_CACHE_DIR`
@@ -111,6 +134,29 @@ It is `MicrosoftGDK` (the PC Game Pass SDK), not `GDKX` (the console extensions)
 tools ZIPs are truncated. The valid docs ZIP contains only `GDK.chm` and `readme.txt`.
 Nothing from it is usable as a Neptune runtime or committed here.
 
+### PC FSR4 ACO fallback no longer terminates the title
+
+With that PC FidelityFX DLL, this build can fail to deserialize its FSR4 ACO compute
+pipeline cache (`0x80004001`), fall back to NewBE, and then reach a stock-title watchdog
+trap. The local run ended with `0xc0000005` at `victory-image-b99f876b74d4a77f.dll+0x2215c35`
+(a write to address 0); the title's own crash log showed the same RVA together with the ACO
+fallback messages for `FFX_FSR4_PASS_21` and the RCAS passes.
+
+`apps/victory/src/fsr4_fallback.rs` adds an **opt-in** patch: with
+`VICTORY_FSR4_FALLBACK=1`, the two traps at RVAs `0x2215c35` and `0x2215da9` are replaced
+with NOPs before the image is mapped. Both fall-throughs land on an instruction boundary
+and reach a normal `ret`; the second NOP deliberately covers `xor eax,eax` because the
+fall-through uses EAX as a loop counter. The retail build hash and the exact stock bytes are
+checked first, so another build is refused. Patched images go to
+`<cache>/images/fsr4-fallback/...` so they cannot collide with an unpatched copy of the same
+build. The launcher preset and `Start-Neptune.cmd` leave this at `0`; the local launch
+script turns it on because it uses the PC DLL. To go back to the stock fail-fast, leave the
+variable unset or set it to `0`.
+
+This avoids the crash, not the fallback itself: picture quality and frame time after NewBE
+takes over are not claimed as measured. A FidelityFX DLL/config that does not emit the ACO
+deserialization error remains the cleaner fix if one is available.
+
 ## Other knobs worth knowing
 
 These are upstream switches; the defaults are the result of upstream measurements and
@@ -180,9 +226,12 @@ still applies to builds with enough space.
 ## Limits of this fork's testing here
 
 `cargo check --workspace --all-targets` and the workspace tests were run on a
-Ryzen 5 5600G with a GTX 1660 SUPER and a nearly full system drive. No game capture or
-diagnostics log was available, so **no frame-time gain is claimed**. The send change is
-justified by the upstream measurement and the byte-equivalence test, not by a local
-benchmark. This GPU has no RTX/DLSS support, and the FidelityFX upscaler needs a PC
+Ryzen 5 5600G with a GTX 1660 SUPER and a nearly full system drive. The live run's stdout
+and stderr logs were used to find the descriptor-fallback cost, the repeated texture
+re-uploads and the FSR4 crash, but no `VICTORY_RECORD` capture or A/B frame-time run was
+completed, so **no frame-time gain is claimed**. The send change is justified by the
+upstream measurement and the byte-equivalence test; the descriptor change is justified by
+upstream's own 15-25 ms measurement and the absence of a visual benefit there. This GPU has
+no RTX/DLSS support, and the FidelityFX upscaler needs a PC
 `amd_fidelityfx_upscaler_dx12.dll` supplied by the player; the dump's
 `amd_fidelityfx_upscaler_xbox.dll` is not that file.
