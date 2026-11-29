@@ -1,11 +1,11 @@
-// Running Neptune: its tuned switch set ([`Preset`]), Series S with the title's own upscaler or
+// Running Triton: its tuned switch set ([`Preset`]), Series S with the title's own upscaler or
 // Series X, auto-A; the PC's paths from Settings.
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
-namespace Neptune;
+namespace Triton;
 
 sealed class Launch
 {
@@ -49,7 +49,7 @@ sealed class Launch
         lock (history)
         {
             var h = Hist(id); h["warmAt"] = DateTime.Now.ToString("o"); h["warmCode"] = code; h["warmKey"] = key; h.Remove("warmStale");
-            if (code == 0) h["warmMinutes"] = Math.Round(minutes, 1);   // (Neptune) for the Play dialog's estimate
+            if (code == 0) h["warmMinutes"] = Math.Round(minutes, 1);   // (Triton) for the Play dialog's estimate
         }
         SaveHistory();
     }
@@ -71,17 +71,17 @@ sealed class Launch
             ["gameOk"] = File.Exists(S("game")) && Path.GetFileName(S("game")).Equals("game_scarlett_master.exe", StringComparison.OrdinalIgnoreCase),
             ["running"] = game != null, ["runningId"] = gameId, ["busy"] = job != null,
             ["warmJobsDefault"] = Math.Max(2, Environment.ProcessorCount / 2), ["cores"] = Environment.ProcessorCount,
-            ["filesOk"] = ReleaseDir() != null, ["bundled"] = File.Exists(Path.Combine(Bundled, "victory.exe")),
+            ["filesOk"] = ReleaseDir() != null, ["bundled"] = File.Exists(Path.Combine(Bundled, "triton.exe")),
             ["fsrOk"] = S("fsrDll").Length == 0 || File.Exists(S("fsrDll")),
             ["dlssOn"] = B("dlss", false) && Rtx() >= 20,
             ["sl"] = SlStatus(),
             ["history"] = HistoryCopy(),
-            // (Neptune) cold, failed, build, flags or warm, and the key it was judged by
+            // (Triton) cold, failed, build, flags or warm, and the key it was judged by
             ["shaderState"] = state.state, ["warmKeyNow"] = state.key, ["toMake"] = state.toMake,
         });
     }
 
-    // ---- (Neptune) DLSS and frame generation: NVIDIA RTX cards only, NVIDIA's files fetched on a click ----
+    // ---- (Triton) DLSS and frame generation: NVIDIA RTX cards only, NVIDIA's files fetched on a click ----
     int rtx = -1;
     int Rtx()
     {
@@ -110,10 +110,10 @@ sealed class Launch
         var frames = FrameGen();
         var dlss = B("dlss", false);
         // (base, 5b8ef4975) The in-game F1 menu's last choice (menu.txt, read into env above) is newer than
-        // Settings: it wins, through the same checks. It names frames shown per rendered one (VICTORY_FRAMEGEN_X).
-        if (env.Remove("VICTORY_DLSS", out var menuDlss)) dlss = menuDlss.Trim() == "1";
-        env.Remove("VICTORY_FRAMEGEN_X", out var menuTimes);
-        if (env.Remove("VICTORY_FRAMEGEN", out var menuFg))
+        // Settings: it wins, through the same checks. It names frames shown per rendered one (TRITON_FRAMEGEN_X).
+        if (env.Remove("TRITON_DLSS", out var menuDlss)) dlss = menuDlss.Trim() == "1";
+        env.Remove("TRITON_FRAMEGEN_X", out var menuTimes);
+        if (env.Remove("TRITON_FRAMEGEN", out var menuFg))
             frames = menuFg.Trim() != "1" ? 0 : int.TryParse(menuTimes, out var x) && x >= 2 ? Math.Min(x - 1, 5) : 1;
         if (frames == 0 && !dlss) return false;
         var gen = Rtx();
@@ -122,7 +122,7 @@ sealed class Launch
         else if (gen < 20) why = "no NVIDIA RTX card found";
         if (why == null && frames > 0 && gen < 40) { notes.Add("frame generation needs an RTX 40 or 50 card: off"); frames = 0; }
         if (why == null && frames > 1 && gen < 50) { notes.Add("more than 2x needs an RTX 50 card: 2x"); frames = 1; }
-        if (frames > 0 && !env.ContainsKey("VICTORY_THIN") && env.GetValueOrDefault("VICTORY_ASYNC_SUBMIT") != "1")
+        if (frames > 0 && !env.ContainsKey("TRITON_THIN") && env.GetValueOrDefault("TRITON_ASYNC_SUBMIT") != "1")
         { notes.Add("frame generation needs Extra draw threads (Settings › Performance): off"); frames = 0; }
         if (frames > 0 && !dlss && B("seriesX", false))
         { notes.Add("frame generation on Sharp (Series X) needs DLSS upscaling as well: off"); frames = 0; }
@@ -130,11 +130,11 @@ sealed class Launch
         if (why == null && Streamline.Missing(SlDir(), Streamline.Needed(frames > 0, dlss)) is string missing)
             why = missing + " (Settings › Graphics › Get NVIDIA's files)";
         if (why != null) { notes.Add("DLSS and frame generation off: " + why); return false; }
-        env["VICTORY_STREAMLINE_DIR"] = WinPath(Path.GetFullPath(SlDir()));
-        // VICTORY_FRAMEGEN_FRAMES: frames generated between two rendered (ours); VICTORY_FRAMEGEN_X: frames shown
+        env["TRITON_STREAMLINE_DIR"] = WinPath(Path.GetFullPath(SlDir()));
+        // TRITON_FRAMEGEN_FRAMES: frames generated between two rendered (ours); TRITON_FRAMEGEN_X: frames shown
         // for each rendered one (the base's streamline.rs, which reads either).
-        if (frames > 0) { env["VICTORY_FRAMEGEN"] = "1"; env["VICTORY_FRAMEGEN_FRAMES"] = frames.ToString(); env["VICTORY_FRAMEGEN_X"] = (frames + 1).ToString(); }
-        if (dlss) env["VICTORY_DLSS"] = "1";
+        if (frames > 0) { env["TRITON_FRAMEGEN"] = "1"; env["TRITON_FRAMEGEN_FRAMES"] = frames.ToString(); env["TRITON_FRAMEGEN_X"] = (frames + 1).ToString(); }
+        if (dlss) env["TRITON_DLSS"] = "1";
         notes.Add($"using NVIDIA's Streamline: DLSS upscaling {(dlss ? "on" : "off")}, frame generation {(frames > 0 ? (frames + 1) + "x" : "off")}, NVIDIA's files in {SlDir()}");
         return dlss;
     }
@@ -151,7 +151,7 @@ sealed class Launch
                 SendSettings(); break;
             case "pickFolder":
                 var key = (string?)m["key"] ?? "";
-                if (key is "optiScaler" or "neptuneDir" or "streamlineDir" && app.Host.PickFolder((string?)m["title"] ?? "Choose a folder") is string f) Set(key, f);
+                if (key is "optiScaler" or "tritonDir" or "streamlineDir" && app.Host.PickFolder((string?)m["title"] ?? "Choose a folder") is string f) Set(key, f);
                 SendSettings(); break;
             case "pickFile":
                 if ((string?)m["key"] == "fsrDll" && app.Host.PickFile("A PC amd_fidelityfx_upscaler_dx12.dll", "*.dll", "DLL files (*.dll)") is string d) Set("fsrDll", d);
@@ -160,9 +160,9 @@ sealed class Launch
             case "preset":
                 var t = Target((string?)m["id"] ?? "public");
                 app.Post(new JsonObject { ["type"] = "preset", ["id"] = (string?)m["id"], ["flags"] = PresetJson(t.playPs1),
-                    ["exe"] = t.exeDir == null ? null : Path.Combine(t.exeDir, "victory.exe") });
+                    ["exe"] = t.exeDir == null ? null : Path.Combine(t.exeDir, "triton.exe") });
                 break;
-            // (Neptune) off the UI thread: the start may make the keyboard prompt icons first (KeyIcons)
+            // (Triton) off the UI thread: the start may make the keyboard prompt icons first (KeyIcons)
             case "run":
                 if (Interlocked.Exchange(ref starting, 1) != 0) break;
                 var (rid, rov, rargs) = ((string?)m["id"] ?? "public", m["overrides"] as JsonObject, (string?)m["args"] ?? "");
@@ -178,7 +178,9 @@ sealed class Launch
             case "cancelJob": try { job?.Kill(true); } catch { } break;
             case "openLogs": Directory.CreateDirectory(logDir); Open(logDir); break;
             case "pcinfo": _ = Task.Run(SendPcInfo); break;
-            // (Neptune) the only download of NVIDIA's files: on the player's click
+            // (Triton) live run diagnostics; cheap enough for a 5 s poll while the game runs
+            case "diag": _ = Task.Run(SendDiagnostics); break;
+            // (Triton) the only download of NVIDIA's files: on the player's click
             case "getStreamline":
                 if (Rtx() < 20 || Streamline.Busy) break;
                 Set("streamlineDir", "");
@@ -190,42 +192,42 @@ sealed class Launch
     }
 
     // ---- which build: the public one (a release folder) or, in the dev edition, a branch ----
-    public (string? exeDir, string? playPs1, string label) Target(string id) => (ReleaseDir(), null, "neptune");
+    public (string? exeDir, string? playPs1, string label) Target(string id) => (ReleaseDir(), null, "triton");
 
-    // the release this launcher came in: it ships beside victory.exe. A folder chosen in
+    // the release this launcher came in: it ships beside triton.exe. A folder chosen in
     // Settings is only for a launcher that isn't in a release folder (testing from a build).
     static string Bundled => AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
-    // built from a source tree (launcher\dist\ProjectNeptuneVI): the tree's root, where Neptune-Launcher.cmd is
+    // built from a source tree (launcher\dist\ProjectTritonVI): the tree's root, where Triton-Launcher.cmd is
     static string Tree => Path.GetFullPath(Path.Combine(Bundled, "..", "..", ".."));
-    // (Neptune) the first line of a text file beside Neptune-Launcher.cmd (or in the chosen Neptune folder, or
+    // (Triton) the first line of a text file beside Triton-Launcher.cmd (or in the chosen Triton folder, or
     // beside the launcher), quotes allowed; null when there is none
-    string? Pinned(string name) => new[] { Tree, S("neptuneDir"), Bundled }.Where(d => d.Length > 0).Select(d => Path.Combine(d, name))
+    string? Pinned(string name) => new[] { Tree, S("tritonDir"), Bundled }.Where(d => d.Length > 0).Select(d => Path.Combine(d, name))
         .Where(File.Exists).Select(f => { try { return File.ReadLines(f).FirstOrDefault()?.Trim().Trim('"') ?? ""; } catch { return ""; } })
         .FirstOrDefault(l => l.Length > 0);
     // The same cache folder Env uses, so the free-space readout is for the drive the
     // shader cache will fill, not whichever drive happens to hold the game dump.
     string CacheDir()
     {
-        var pinned = Pinned("neptune-cache.txt");
-        return WinPath(pinned ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Neptune", "cache"));
+        var pinned = Pinned("triton-cache.txt");
+        return WinPath(pinned ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Triton", "cache"));
     }
     public string? ReleaseDir()
     {
-        if (File.Exists(Path.Combine(Bundled, "victory.exe"))) return Bundled;
+        if (File.Exists(Path.Combine(Bundled, "triton.exe"))) return Bundled;
         var tree = Tree;
-        var chosen = S("neptuneDir");
-        // (Neptune) neptune-build.txt beside Neptune-Launcher.cmd: one line, the folder of a victory.exe built
-        // outside the tree (CARGO_TARGET_DIR\release), or that victory.exe; it comes before the tree's target\release
-        var pinned = Pinned("neptune-build.txt");
+        var chosen = S("tritonDir");
+        // (Triton) triton-build.txt beside Triton-Launcher.cmd: one line, the folder of a triton.exe built
+        // outside the tree (CARGO_TARGET_DIR\release), or that triton.exe; it comes before the tree's target\release
+        var pinned = Pinned("triton-build.txt");
         if (pinned != null && pinned.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) pinned = Path.GetDirectoryName(pinned);
         // a chosen release folder, or a source tree (or a folder inside it) with its build in target\release
         var dirs = new List<string>();
         if (!string.IsNullOrEmpty(pinned)) dirs.Add(pinned);
         dirs.Add(Path.Combine(tree, "target", "release"));
         if (chosen.Length > 0) dirs.AddRange([chosen, Path.Combine(chosen, "target", "release"), Path.Combine(chosen, "..", "target", "release")]);
-        return dirs.Select(Path.GetFullPath).FirstOrDefault(d => File.Exists(Path.Combine(d, "victory.exe")));
+        return dirs.Select(Path.GetFullPath).FirstOrDefault(d => File.Exists(Path.Combine(d, "triton.exe")));
     }
-    // this release, for the header: release.json beside victory.exe (version, commit, date), or a team
+    // this release, for the header: release.json beside triton.exe (version, commit, date), or a team
     // build's commit.txt (its commit, no version); nothing for a dev build
     public JsonObject ReleaseInfo()
     {
@@ -249,61 +251,61 @@ sealed class Launch
     // ---- the tuned switch set: (name, value, note) ----
     static readonly (string, string, string)[] Switches =
     [
-        ("VICTORY_AMBIENT_AIR", "1.5", "what the air scatters indoors, bounded by the light around"),
-        ("VICTORY_TEXTURE_NO_WAIT", "1", ""),
-        ("VICTORY_RELAY", "2", ""),
-        ("VICTORY_WIDE_BACK", "1", ""),
-        ("VICTORY_CARD_REHASH_RUNS", "1", ""),
-        ("VICTORY_JOIN_COPIES", "1", ""),
-        ("VICTORY_INDIRECT_WINDOW", "0", "(Neptune) what the i7-14700 + RTX 5070 Ti runs were judged with; 1 not measured again since the streak fix"),
-        ("VICTORY_RELAY_COPY", "1", ""),
-        ("VICTORY_CARD_STEPS", "2", ""),
-        ("VICTORY_INDIRECT_BATCH", "1", "(Neptune) as VICTORY_INDIRECT_WINDOW: 2 not measured again since the streak fix"),
-        ("VICTORY_MAP_THREADS", "1", ""),
-        // (Neptune) 0: the card is busy most of the frame, so the awake workload only took time (team measurement on
+        ("TRITON_AMBIENT_AIR", "1.5", "what the air scatters indoors, bounded by the light around"),
+        ("TRITON_TEXTURE_NO_WAIT", "1", ""),
+        ("TRITON_RELAY", "2", ""),
+        ("TRITON_WIDE_BACK", "1", ""),
+        ("TRITON_CARD_REHASH_RUNS", "1", ""),
+        ("TRITON_JOIN_COPIES", "1", ""),
+        ("TRITON_INDIRECT_WINDOW", "0", "(Triton) what the i7-14700 + RTX 5070 Ti runs were judged with; 1 not measured again since the streak fix"),
+        ("TRITON_RELAY_COPY", "1", ""),
+        ("TRITON_CARD_STEPS", "2", ""),
+        ("TRITON_INDIRECT_BATCH", "1", "(Triton) as TRITON_INDIRECT_WINDOW: 2 not measured again since the streak fix"),
+        ("TRITON_MAP_THREADS", "1", ""),
+        // (Triton) 0: the card is busy most of the frame, so the awake workload only took time (team measurement on
         // an RTX 2080 Ti, and on the i7-14700 + RTX 5070 Ti with the seven switches below; 1 suits a card idle between submissions)
-        ("VICTORY_CARD_AWAKE", "0", "the card-awake workload off: the card has no idle gap to fill"),
-        ("VICTORY_SHOW_AFTER", "1", ""),
-        ("VICTORY_AMBIENT", "0.36", "the stand-in for the indirect light rays would trace; (Neptune) 0.8 washed the picture out on an RTX 5070 Ti"),
-        ("VICTORY_THIN", "1", "draw calls translated by more threads"),
-        ("VICTORY_JOIN_PARTS", "8", ""),
-        ("VICTORY_UPLOAD_AHEAD", "1", ""),
-        ("VICTORY_LEVELS_ON_DEMAND", "0", "textures hold every level: 0.7 GB less on an 8 GB card, 8% more frames"),
-        ("VICTORY_CARD_BUFFERS_MIN_KB", "64", ""),
-        ("VICTORY_XMEM_SECTION_KB", "20000-21000", "the upscaler's 21 MB block is a section view: +3.6% frames"),
-        ("VICTORY_PLACED_ORDER", "1", "a draw reading a card-side buffer copy waits for that copy only"),
-        // (Neptune) from 16 logical processors: off, sixteen dedicated compilers (i7-14700: 1,560 pipelines waited at 3 fps with it, made in 2.5 min without)
-        ("VICTORY_PIPELINE_ADAPTIVE", Environment.ProcessorCount >= 16 ? "0" : "1", "idle list threads make pipelines: 7.8 -> 8.4 fps, worst tenth 2.7 -> 4.7 (6 cores); off from 16 logical processors"),
-        // (Neptune, commit 7e1bcde50) what that branch added, measured on an i7-14700 + RTX 5070 Ti (Series S, 1080p)
-        ("VICTORY_FRAME_INTERVAL_MS", "16.667", "the title's 60 fps setting (videos keep their own rate)"),
-        ("VICTORY_PORT_GUARD", "1", "renderer port 6: guards opened under a shared lock"),
-        ("VICTORY_PORT_DESCRIPTORS", "1", "renderer port 2: the title's descriptor stores tell their slots, no look through its heap"),
+        ("TRITON_CARD_AWAKE", "0", "the card-awake workload off: the card has no idle gap to fill"),
+        ("TRITON_SHOW_AFTER", "1", ""),
+        ("TRITON_AMBIENT", "0.36", "the stand-in for the indirect light rays would trace; (Triton) 0.8 washed the picture out on an RTX 5070 Ti"),
+        ("TRITON_THIN", "1", "draw calls translated by more threads"),
+        ("TRITON_JOIN_PARTS", "8", ""),
+        ("TRITON_UPLOAD_AHEAD", "1", ""),
+        ("TRITON_LEVELS_ON_DEMAND", "0", "textures hold every level: 0.7 GB less on an 8 GB card, 8% more frames"),
+        ("TRITON_CARD_BUFFERS_MIN_KB", "64", ""),
+        ("TRITON_XMEM_SECTION_KB", "20000-21000", "the upscaler's 21 MB block is a section view: +3.6% frames"),
+        ("TRITON_PLACED_ORDER", "1", "a draw reading a card-side buffer copy waits for that copy only"),
+        // (Triton) from 16 logical processors: off, sixteen dedicated compilers (i7-14700: 1,560 pipelines waited at 3 fps with it, made in 2.5 min without)
+        ("TRITON_PIPELINE_ADAPTIVE", Environment.ProcessorCount >= 16 ? "0" : "1", "idle list threads make pipelines: 7.8 -> 8.4 fps, worst tenth 2.7 -> 4.7 (6 cores); off from 16 logical processors"),
+        // (Triton, commit 7e1bcde50) what that branch added, measured on an i7-14700 + RTX 5070 Ti (Series S, 1080p)
+        ("TRITON_FRAME_INTERVAL_MS", "16.667", "the title's 60 fps setting (videos keep their own rate)"),
+        ("TRITON_PORT_GUARD", "1", "renderer port 6: guards opened under a shared lock"),
+        ("TRITON_PORT_DESCRIPTORS", "1", "renderer port 2: the title's descriptor stores tell their slots, no look through its heap"),
         // (local logs) CHECK=all + EVERY=1 rescans ~290 heap pages at every sync: 90 unmarked
         // slots in a minute, 15-25 ms a frame upstream, and the same pop-in flicker as the
         // 16-page/8-frame fallback. Keep the code's conservative defaults; set both back to
         // all/1 only for an A/B of a specific visual problem.
-        ("VICTORY_PORT_DESCRIPTORS_CHECK", "16", "port 2's fallback checks up to 16 written heap pages a sync"),
-        ("VICTORY_PORT_DESCRIPTORS_EVERY", "8", "port 2's fallback asks the write watch every 8 frames"),
-        ("VICTORY_DYNAMIC_WAIT_MS", "30", "a descriptor table that finds no free slots waits for them instead of dropping its draw"),
-        ("VICTORY_PIPELINE_BOOK", "1", "the pipelines a run uses are written down; Warm shaders then makes them all ahead"),
-        ("VICTORY_RAW_TWIN_OFF16", "3", "a buffer view between two multiples of 16 bytes gets its own dwords, not an empty one (cards not AMD's; under test)"),
-        // (Neptune) work taken off the thread that prepares submissions (the team's set of 2026-11-27). i7-14700 + RTX 5070 Ti,
+        ("TRITON_PORT_DESCRIPTORS_CHECK", "16", "port 2's fallback checks up to 16 written heap pages a sync"),
+        ("TRITON_PORT_DESCRIPTORS_EVERY", "8", "port 2's fallback asks the write watch every 8 frames"),
+        ("TRITON_DYNAMIC_WAIT_MS", "30", "a descriptor table that finds no free slots waits for them instead of dropping its draw"),
+        ("TRITON_PIPELINE_BOOK", "1", "the pipelines a run uses are written down; Warm shaders then makes them all ahead"),
+        ("TRITON_RAW_TWIN_OFF16", "3", "a buffer view between two multiples of 16 bytes gets its own dwords, not an empty one (cards not AMD's; under test)"),
+        // (Triton) work taken off the thread that prepares submissions (the team's set of 2026-11-27). i7-14700 + RTX 5070 Ti,
         // Series X, the KLBF bench scene, saved pipelines loaded: avg 12.1 -> 13.9 fps, median 13.0 -> 14.7, time at 12 fps or more
-        // 49 -> 64 %, freezes over 200 ms 36 -> 12. Its companion VICTORY_CARD_WINDOWS_MB=3072 is left out on purpose: it took the
+        // 49 -> 64 %, freezes over 200 ms 36 -> 12. Its companion TRITON_CARD_WINDOWS_MB=3072 is left out on purpose: it took the
         // 16 GB card over its budget (15.5 of 14.9 GB, textures waited) and drew an orange band across the night sky.
-        ("VICTORY_PRELUDE_WIDE", "1", "preludes recorded beside the submitting thread"),
-        ("VICTORY_SEND_WIDE_KB", "256", "large sends split across helpers"),
-        ("VICTORY_WIDE_HELP", "1", "refresh work helped by idle threads"),
-        ("VICTORY_CARD_STEPS_LEAN", "1", "card-step planning does less per step"),
-        ("VICTORY_CARD_STEPS_BESIDE", "1", "card-step planning beside the submitting thread"),
-        ("VICTORY_MERGE_ONCE", "1", "written ranges merged once per submission"),
-        ("VICTORY_CARD_SEND_ONE_EXECUTE", "1", "a card send in one execute call"),
+        ("TRITON_PRELUDE_WIDE", "1", "preludes recorded beside the submitting thread"),
+        ("TRITON_SEND_WIDE_KB", "256", "large sends split across helpers"),
+        ("TRITON_WIDE_HELP", "1", "refresh work helped by idle threads"),
+        ("TRITON_CARD_STEPS_LEAN", "1", "card-step planning does less per step"),
+        ("TRITON_CARD_STEPS_BESIDE", "1", "card-step planning beside the submitting thread"),
+        ("TRITON_MERGE_ONCE", "1", "written ranges merged once per submission"),
+        ("TRITON_CARD_SEND_ONE_EXECUTE", "1", "a card send in one execute call"),
         // (base, f6762b49d) the 16 GB PC mode
-        ("VICTORY_SMALL_HOST", "1", "spare upload memory kept at 128 MB instead of 768 (the 16 GB PC mode)"),
+        ("TRITON_SMALL_HOST", "1", "spare upload memory kept at 128 MB instead of 768 (the 16 GB PC mode)"),
         // (local logs) With a PC FidelityFX DLL, FSR4 ACO cache deserialization can fail and the title
         // hits a stock fail-fast at image+0x2215c35. Opt in to NOPing both traps; off unless needed.
-        ("VICTORY_FSR4_FALLBACK", "0", "let the FSR4 ACO fallback continue instead of terminating the title"),
-        ("VICTORY_LOG", "warn", ""),
+        ("TRITON_FSR4_FALLBACK", "0", "let the FSR4 ACO fallback continue instead of terminating the title"),
+        ("TRITON_LOG", "warn", ""),
     ];
     public static List<(string name, string value, string note)> Preset(string? _) => [.. Switches];
     static JsonArray PresetJson(string? playPs1)
@@ -318,12 +320,12 @@ sealed class Launch
     void Run(string id, JsonObject? overrides, string extraArgs)
     {
         if (game != null) { app.Out("\nThe game is already running.\n", "bad"); return; }
-        // (Neptune) a count being asked (victory.exe warm --count, a second or so) ends first
+        // (Triton) a count being asked (triton.exe warm --count, a second or so) ends first
         for (int i = 0; i < 120 && Volatile.Read(ref counting) != 0; i++) Thread.Sleep(100);
-        if (Process.GetProcessesByName("victory").Length > 0) { app.Out("\nA victory.exe is already running: close it first.\n", "bad"); return; }
+        if (Process.GetProcessesByName("triton").Length > 0) { app.Out("\nA triton.exe is already running: close it first.\n", "bad"); return; }
         var (exeDir, play, label) = Target(id);
-        var exe = exeDir == null ? "" : Path.Combine(exeDir, "victory.exe");
-        if (!File.Exists(exe)) { app.Out($"\nNo victory.exe in {exeDir ?? "(no folder set)"}: build it or set the Neptune folder.\n", "bad"); return; }
+        var exe = exeDir == null ? "" : Path.Combine(exeDir, "triton.exe");
+        if (!File.Exists(exe)) { app.Out($"\nNo triton.exe in {exeDir ?? "(no folder set)"}: build it or set the Triton folder.\n", "bad"); return; }
         var gamePath = S("game");
         if (!File.Exists(gamePath)) { app.Out("\nSet your game first (Settings › Game).\n", "bad"); return; }
 
@@ -350,7 +352,7 @@ sealed class Launch
         Directory.CreateDirectory(logDir);
         var logPath = Path.Combine(logDir, label + "-run.log");
         var log = new StreamWriter(logPath, false, new UTF8Encoding(false)) { AutoFlush = true };
-        log.WriteLine("launcher: " + string.Join(" ", env.Where(kv => kv.Key.StartsWith("VICTORY_")).Select(kv => $"{kv.Key}={kv.Value}")));
+        log.WriteLine("launcher: " + string.Join(" ", env.Where(kv => kv.Key.StartsWith("TRITON_")).Select(kv => $"{kv.Key}={kv.Value}")));
         foreach (var n in notes) { log.WriteLine("launcher: " + n); app.Out($"\nlauncher: {n}\n", n.StartsWith("using ") || (n.StartsWith("keyboard prompt icons: ") && !n.Contains("pad buttons")) ? "ok" : "bad"); }
         var psi = Start(file, all, exeDir!, env);
         var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
@@ -388,23 +390,23 @@ sealed class Launch
         var env = new Dictionary<string, string>();
         foreach (var (n, v, _) in Preset(play)) env[n] = v;
         // The in-game F1 menu's choices (DLSS, frame generation), kept for the next Play.
-        var menu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ProjectNeptune", "menu.txt");
+        var menu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ProjectTriton", "menu.txt");
         if (File.Exists(menu))
             foreach (var line in File.ReadAllLines(menu))
-                if (Regex.Match(line.Trim(), "^(VICTORY_[A-Z0-9_]+)=(.*)$") is { Success: true } m) env[m.Groups[1].Value] = m.Groups[2].Value;
-        if (B("autoA", true)) env["VICTORY_AUTO_A"] = "150";
-        if (B("frametimeDump", false)) env["VICTORY_FRAMETIME_DUMP"] = "1";
-        if (!B("thin", true)) env.Remove("VICTORY_THIN");
+                if (Regex.Match(line.Trim(), "^(TRITON_[A-Z0-9_]+)=(.*)$") is { Success: true } m) env[m.Groups[1].Value] = m.Groups[2].Value;
+        if (B("autoA", true)) env["TRITON_AUTO_A"] = "150";
+        if (B("frametimeDump", false)) env["TRITON_FRAMETIME_DUMP"] = "1";
+        if (!B("thin", true)) env.Remove("TRITON_THIN");
         // Series S with the title's own resolution and upscaler, or Series X (Settings › Graphics)
         console.AddRange(["--console", B("seriesX", false) ? "series-x" : "series-s"]);
-        // neptune-cache.txt beside Neptune-Launcher.cmd (or the release, or the chosen Neptune folder): one line, the
-        // cache folder (a PC whose C: is full). (Neptune) beside Neptune-Launcher.cmd was not looked at before.
-        if (!env.ContainsKey("VICTORY_CACHE_DIR"))
-            env["VICTORY_CACHE_DIR"] = CacheDir();
-        env["VICTORY_GAME_DIR"] = WinPath(Path.GetDirectoryName(Path.GetFullPath(S("game")))!);
+        // triton-cache.txt beside Triton-Launcher.cmd (or the release, or the chosen Triton folder): one line, the
+        // cache folder (a PC whose C: is full). (Triton) beside Triton-Launcher.cmd was not looked at before.
+        if (!env.ContainsKey("TRITON_CACHE_DIR"))
+            env["TRITON_CACHE_DIR"] = CacheDir();
+        env["TRITON_GAME_DIR"] = WinPath(Path.GetDirectoryName(Path.GetFullPath(S("game")))!);
         // "Save video memory", for every build: the team's sets are tuned for 16 GB cards, and on a
-        // smaller one these two are what to lower first (unset: Neptune's own choice)
-        if (B("vramSaver", false)) { env.Remove("VICTORY_CARD_WINDOWS_MB"); env["VICTORY_CARD_BUFFERS_MB"] = "1024"; }
+        // smaller one these two are what to lower first (unset: Triton's own choice)
+        if (B("vramSaver", false)) { env.Remove("TRITON_CARD_WINDOWS_MB"); env["TRITON_CARD_BUFFERS_MB"] = "1024"; }
         overrides ??= settings["ov:" + id] as JsonObject;
         if (overrides != null)
             foreach (var kv in overrides)
@@ -413,40 +415,40 @@ sealed class Launch
                 var val = (kv.Value as JsonValue)?.ToString() ?? "";
                 if (val.Length == 0) env.Remove(kv.Key); else env[kv.Key] = val;
             }
-        // (Neptune) "Keyboard and mouse" (Settings › Controls, on by default): off, they give the stand-in pad
-        // nothing (VICTORY_KEYBOARD=0, a controller only). On, the keyboard prompt icons the player built
+        // (Triton) "Keyboard and mouse" (Settings › Controls, on by default): off, they give the stand-in pad
+        // nothing (TRITON_KEYBOARD=0, a controller only). On, the keyboard prompt icons the player built
         // replace the title's pad prompts, unless the tester's switches name streams: a file of the player's own
         // (keyIcons), or else, for a run, the one made from the player's data.rpf (KeyIcons.Ensure).
-        if (!B("keyboard", true)) env["VICTORY_KEYBOARD"] = "0";
-        else if (!env.ContainsKey("VICTORY_REPLACE_STREAMS"))
+        if (!B("keyboard", true)) env["TRITON_KEYBOARD"] = "0";
+        else if (!env.ContainsKey("TRITON_REPLACE_STREAMS"))
         {
             string? icons = S("keyIcons");
             if (icons.Length > 0 && !File.Exists(icons)) { notes?.Add($"the keyboard prompt icons {icons} are gone: making them from your game files"); icons = null; }
             var from = "your own file";
-            // (base, 51e9aa086) else mods\input_icons_kbm.gfx in the Neptune folder, the release folder or
+            // (base, 51e9aa086) else mods\input_icons_kbm.gfx in the Triton folder, the release folder or
             // the repository (mods\README.md), when a player put one there; else the one made below.
             if (string.IsNullOrEmpty(icons))
             {
-                icons = new[] { S("neptuneDir"), exeDir, Path.Combine(exeDir, "..", "..") }
+                icons = new[] { S("tritonDir"), exeDir, Path.Combine(exeDir, "..", "..") }
                     .Where(d => d.Length > 0).Select(d => Path.GetFullPath(Path.Combine(d, "mods", "input_icons_kbm.gfx"))).FirstOrDefault(File.Exists);
                 from = "the mods folder";
             }
             if (string.IsNullOrEmpty(icons) && notes != null && S("game").Length > 0)
                 icons = KeyIcons.Ensure(Path.GetDirectoryName(Path.GetFullPath(S("game")))!, notes);
             else if (!string.IsNullOrEmpty(icons)) notes?.Add($"keyboard prompt icons: {icons} ({from})");
-            if (!string.IsNullOrEmpty(icons)) env["VICTORY_REPLACE_STREAMS"] = $"data.rpf@{KeyIcons.RetailOffset}=" + WinPath(Path.GetFullPath(icons));
+            if (!string.IsNullOrEmpty(icons)) env["TRITON_REPLACE_STREAMS"] = $"data.rpf@{KeyIcons.RetailOffset}=" + WinPath(Path.GetFullPath(icons));
         }
-        // (Neptune) DLSS and frame generation (Settings › Graphics), for a run only: the warm-up reads none of
+        // (Triton) DLSS and frame generation (Settings › Graphics), for a run only: the warm-up reads none of
         // them. Not when the tester's own switches name Streamline already.
         var dlss = false;
-        if (notes != null && !env.ContainsKey("VICTORY_STREAMLINE_DIR")) dlss = StreamlineEnv(env, notes);
-        // (Neptune) the title's FidelityFX upscaler runs on a PC amd_fidelityfx_upscaler_dx12.dll of the player's
+        if (notes != null && !env.ContainsKey("TRITON_STREAMLINE_DIR")) dlss = StreamlineEnv(env, notes);
+        // (Triton) the title's FidelityFX upscaler runs on a PC amd_fidelityfx_upscaler_dx12.dll of the player's
         // own (Settings › Graphics); without one the title's upscaler is refused. Never with DLSS upscaling, which
         // takes the same calls.
         var fsr = S("fsrDll");
-        if (fsr.Length > 0 && !dlss && !env.ContainsKey("VICTORY_FSR_DLL"))
+        if (fsr.Length > 0 && !dlss && !env.ContainsKey("TRITON_FSR_DLL"))
         {
-            if (File.Exists(fsr)) env["VICTORY_FSR_DLL"] = WinPath(Path.GetFullPath(fsr));
+            if (File.Exists(fsr)) env["TRITON_FSR_DLL"] = WinPath(Path.GetFullPath(fsr));
             else notes?.Add($"the upscaler DLL {fsr} is gone: the title's upscaler is refused this run");
         }
         return env;
@@ -458,19 +460,19 @@ sealed class Launch
         return n >= 1 ? Math.Min(n, Environment.ProcessorCount) : Math.Max(2, Environment.ProcessorCount / 2);
     }
 
-    // (Neptune) What a warm-up is good for: the game build and the switches the translator reads.
-    // The build is victory.exe's size and time of writing, as the runtime stamps its pipeline store with
-    // (crates/victory-gpu/src/pipeline/library.rs, this_build: another build sets the store aside). The
-    // switches are those of the translation key (crates/victory-gpu/src/shader_cache.rs, build(); and
-    // VICTORY_RAW_VIEWS through host_settings()): nothing else, so Series S / Series X, the memory saver,
+    // (Triton) What a warm-up is good for: the game build and the switches the translator reads.
+    // The build is triton.exe's size and time of writing, as the runtime stamps its pipeline store with
+    // (crates/triton-gpu/src/pipeline/library.rs, this_build: another build sets the store aside). The
+    // switches are those of the translation key (crates/triton-gpu/src/shader_cache.rs, build(); and
+    // TRITON_RAW_VIEWS through host_settings()): nothing else, so Series S / Series X, the memory saver,
     // DLSS and the rest never make a warm-up stale. Keep this list in step with shader_cache.rs.
     static readonly string[] TranslatorSwitches =
     [
-        "VICTORY_WAVE_WIDE", "VICTORY_WAVE_DEEP_SKIPS", "VICTORY_WAVE_OWN_BITS", "VICTORY_WAVE_LOCAL", "VICTORY_WAVE_PAIRS",
-        "VICTORY_WAVE_AFTER_LOOPS", "VICTORY_LDS_FLAGS", "VICTORY_WAVE_SCALAR_JOINS", "VICTORY_F16_NEAREST", "VICTORY_HELPER_OWN",
-        "VICTORY_FIRSTLANE_OWN", "VICTORY_FIRST_HALF", "VICTORY_STRICT_JOINS", "VICTORY_MESH_OUTPUT_STRICT", "VICTORY_BVH_FENCES",
-        "VICTORY_BVH_BOUNDS", "VICTORY_NAN_GUARD", "VICTORY_SHADER_LOOP_LIMIT", "VICTORY_GROUP_SYNC", "VICTORY_SHADER_OPT",
-        "VICTORY_RAW_VIEWS",
+        "TRITON_WAVE_WIDE", "TRITON_WAVE_DEEP_SKIPS", "TRITON_WAVE_OWN_BITS", "TRITON_WAVE_LOCAL", "TRITON_WAVE_PAIRS",
+        "TRITON_WAVE_AFTER_LOOPS", "TRITON_LDS_FLAGS", "TRITON_WAVE_SCALAR_JOINS", "TRITON_F16_NEAREST", "TRITON_HELPER_OWN",
+        "TRITON_FIRSTLANE_OWN", "TRITON_FIRST_HALF", "TRITON_STRICT_JOINS", "TRITON_MESH_OUTPUT_STRICT", "TRITON_BVH_FENCES",
+        "TRITON_BVH_BOUNDS", "TRITON_NAN_GUARD", "TRITON_SHADER_LOOP_LIMIT", "TRITON_GROUP_SYNC", "TRITON_SHADER_OPT",
+        "TRITON_RAW_VIEWS",
     ];
     static string BuildStamp(string exe)
     {
@@ -483,20 +485,20 @@ sealed class Launch
         .OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + "=" + kv.Value));
     static string BuildPart(string? key) => key != null && key.StartsWith("build=") && key.IndexOf('|') is int i and > 0 ? key[..i] : "";
 
-    // (Neptune) "Out of date" only when this many pipelines or more are still to make: fewer are made
+    // (Triton) "Out of date" only when this many pipelines or more are still to make: fewer are made
     // during play without being noticed (a rebuild re-made about 300 in a second).
     const int OutOfDateAt = 1000;
 
     // the shader state for these switches and this build: cold, failed, build (another build), flags, out
     // (the same build and switches, but OutOfDateAt or more to make), warm; and how many are to make
-    // (victory.exe warm --count; null until known, or for an exe without --count: then the key alone decides)
+    // (triton.exe warm --count; null until known, or for an exe without --count: then the key alone decides)
     (string state, string? key, int? toMake) ShaderState(string id)
     {
         try
         {
             var exeDir = ReleaseDir();
             if (exeDir == null || !File.Exists(S("game"))) return ("cold", null, null);
-            var exe = Path.Combine(exeDir, "victory.exe");
+            var exe = Path.Combine(exeDir, "triton.exe");
             var env = Env(id, exeDir, null, null, [], say: false);
             var key = WarmKey(env, exe);
             lock (history)
@@ -530,7 +532,7 @@ sealed class Launch
         catch { return ("cold", null, null); }
     }
 
-    // ---- (Neptune) how many pipelines a warm-up would make now: victory.exe warm --count ----
+    // ---- (Triton) how many pipelines a warm-up would make now: triton.exe warm --count ----
     readonly Dictionary<string, (int known, int left)?> toMake = new();   // count key -> known, to make (null: not to be told)
     readonly Dictionary<string, bool> knowsCount = new();  // build stamp -> its warm command has --count
     int counting;
@@ -545,7 +547,7 @@ sealed class Launch
     void AskCount(string countKey, string exe, string exeDir, Dictionary<string, string> env)
     {
         if (game != null || job != null || Interlocked.Exchange(ref counting, 1) != 0) return;
-        var envCopy = new Dictionary<string, string>(env) { ["VICTORY_LOG"] = "warn" };
+        var envCopy = new Dictionary<string, string>(env) { ["TRITON_LOG"] = "warn" };
         _ = Task.Run(() =>
         {
             var n = CountNow(exe, exeDir, envCopy);
@@ -590,19 +592,19 @@ sealed class Launch
     void Warm(string id)
     {
         var (exeDir, play, label) = Target(id);
-        var exe = exeDir == null ? "" : Path.Combine(exeDir, "victory.exe");
-        if (!File.Exists(exe)) { app.Out("\nNo victory.exe to warm with yet.\n", "bad"); return; }
+        var exe = exeDir == null ? "" : Path.Combine(exeDir, "triton.exe");
+        if (!File.Exists(exe)) { app.Out("\nNo triton.exe to warm with yet.\n", "bad"); return; }
         if (!File.Exists(S("game"))) { app.Out("\nSet your game first (Settings › Game).\n", "bad"); return; }
         // threads: every pipeline the driver builds at once takes its own memory, and on all 16
         // threads the driver ran out ("Not enough memory resources", pipelines refused)
         var (file, all) = Wrap(exe, ["warm", "--jobs", WarmJobs().ToString()]);
         // the same switches the run will have , so the run finds what this makes;
-        // VICTORY_LOG=warn: only its progress ("120 s  2000 shaders") and the summary, not a line per shader
+        // TRITON_LOG=warn: only its progress ("120 s  2000 shaders") and the summary, not a line per shader
         var env = Env(id, exeDir!, play, null, [], say: false);
         var key = WarmKey(env, exe);
-        env["VICTORY_LOG"] = "warn";
+        env["TRITON_LOG"] = "warn";
         var began = DateTime.Now;
-        // (Neptune) nothing known yet (a PC where the game has not run): nothing to warm
+        // (Triton) nothing known yet (a PC where the game has not run): nothing to warm
         if (ShaderState(id).state == "empty")
         {
             app.Out("\nNothing to prepare yet: play once so the game lists its shaders, then warm them here.\n", "bad");
@@ -619,7 +621,7 @@ sealed class Launch
             }, low: true);
     }
 
-    // ---- Windows runs victory.exe itself; Linux runs it through Wine/Proton (Settings › Runner) ----
+    // ---- Windows runs triton.exe itself; Linux runs it through Wine/Proton (Settings › Runner) ----
     (string file, List<string> args) Wrap(string exe, List<string> args)
     {
         if (OperatingSystem.IsWindows()) return (exe, args);
@@ -634,8 +636,8 @@ sealed class Launch
         var psi = new ProcessStartInfo(file) { WorkingDirectory = cwd, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
         foreach (var a in args) psi.ArgumentList.Add(a);
-        // a clean slate: no VICTORY_* left over from the shell the launcher started from
-        foreach (var k in psi.Environment.Keys.Where(k => k.StartsWith("VICTORY_")).ToList()) psi.Environment.Remove(k);
+        // a clean slate: no TRITON_* left over from the shell the launcher started from
+        foreach (var k in psi.Environment.Keys.Where(k => k.StartsWith("TRITON_")).ToList()) psi.Environment.Remove(k);
         psi.Environment["NO_COLOR"] = "1";
         psi.Environment["CARGO_TERM_COLOR"] = "never";
         foreach (var kv in env) psi.Environment[kv.Key] = kv.Value;
@@ -704,6 +706,74 @@ sealed class Launch
             app.Out($"Couldn't start {file}: {e.Message}\n", "bad");
             app.Post(new JsonObject { ["type"] = "job", ["state"] = "end", ["label"] = label, ["code"] = -1 });
         }
+    }
+
+    // ---- live diagnostics for the home page: logs, warning counts, process state ----
+    void SendDiagnostics()
+    {
+        var d = new JsonObject { ["available"] = false };
+        try
+        {
+            FileInfo? log = Directory.Exists(logDir)
+                ? Directory.GetFiles(logDir, "*-run.log").Select(f => new FileInfo(f)).OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault()
+                : null;
+            if (log != null)
+            {
+                string[] lines;
+                try { lines = File.ReadLines(log.FullName).TakeLast(4000).ToArray(); }
+                catch { lines = []; }
+                d["available"] = true;
+                d["log"] = log.FullName;
+                d["logBytes"] = log.Length;
+                d["logAt"] = log.LastWriteTime.ToString("o");
+                d["warnings"] = lines.Count(l => l.Contains(" WARN ", StringComparison.OrdinalIgnoreCase) || l.StartsWith("WARN ", StringComparison.OrdinalIgnoreCase));
+                d["errors"] = lines.Count(l => l.Contains(" ERROR ", StringComparison.OrdinalIgnoreCase) || l.StartsWith("ERROR ", StringComparison.OrdinalIgnoreCase));
+                d["exceptions"] = lines.Count(l => l.Contains("exception", StringComparison.OrdinalIgnoreCase));
+                d["pipeline"] = lines.Count(l => l.Contains("a pipeline creation method that is not implemented", StringComparison.OrdinalIgnoreCase));
+                d["descriptor"] = lines.Count(l => l.Contains("no store told of", StringComparison.OrdinalIgnoreCase));
+                d["viewCap"] = lines.Count(l => l.Contains("host view heap capped", StringComparison.OrdinalIgnoreCase));
+                d["pressure"] = lines.Count(l => l.Contains("host memory pressure", StringComparison.OrdinalIgnoreCase));
+                d["texture"] = lines.Count(l => l.Contains("changed after its upload", StringComparison.OrdinalIgnoreCase));
+                d["fsr"] = lines.Any(l => l.Contains("fidelityfx", StringComparison.OrdinalIgnoreCase)) || S("fsrDll").Length > 0;
+                d["fallback"] = lines.Any(l => l.Contains("ACO fallback fail-fast patched", StringComparison.OrdinalIgnoreCase));
+                var last = new JsonArray();
+                foreach (var line in lines.Where(l => l.Contains(" WARN ", StringComparison.OrdinalIgnoreCase)).TakeLast(5))
+                    last.Add(line.Length > 240 ? line[..240] : line);
+                d["lastWarnings"] = last;
+            }
+            if (game != null)
+                try
+                {
+                    if (!game.HasExited)
+                    {
+                        d["alive"] = true;
+                        d["pid"] = game.Id;
+                        d["cpuS"] = Math.Round(game.TotalProcessorTime.TotalSeconds, 1);
+                        d["rssMb"] = game.WorkingSet64 >> 20;
+                        d["threads"] = game.Threads.Count;
+                    }
+                }
+                catch { }
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var crashFiles = new List<string>();
+            foreach (var baseDir in new[] { Path.Combine(local, "triton", "data"), Path.Combine(local, "victory", "data") })
+                if (Directory.Exists(baseDir))
+                    try { crashFiles.AddRange(Directory.GetFiles(baseDir, "crashes.log", SearchOption.AllDirectories)); } catch { }
+            var crash = crashFiles.Select(f => new FileInfo(f)).OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
+            if (crash != null)
+            {
+                d["crash"] = crash.FullName;
+                d["crashAt"] = crash.LastWriteTime.ToString("o");
+                var tail = new JsonArray();
+                foreach (var line in File.ReadLines(crash.FullName).TakeLast(12))
+                    tail.Add(line.Length > 240 ? line[..240] : line);
+                d["crashTail"] = tail;
+            }
+        }
+        catch (Exception e) { d["error"] = e.Message; }
+        var msg = new JsonObject { ["type"] = "diag" };
+        foreach (var kv in d) msg[kv.Key] = kv.Value?.DeepClone();
+        app.Post(msg);
     }
 
     static void Open(string path) { try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch { } }

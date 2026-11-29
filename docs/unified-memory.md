@@ -1,7 +1,7 @@
 # Unified memory: the contract a translation must meet, and the machine that meets it
 
 Status 2026-11-27. The contract and the machine are modelled and checked against the
-witnesses in `crates/victory-memory-model` (no GPU). The host mechanism matrix ran on an
+witnesses in `crates/triton-memory-model` (no GPU). The host mechanism matrix ran on an
 RTX 2080 Ti on 2026-11-25. Host API behaviour stated here is recalled unless the last section
 marks it measured. The contract was written from first principles, without reading the
 implementation. The witnesses, the tools that check a build against the contract, and where

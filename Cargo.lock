@@ -629,26 +629,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
-name = "victory"
+name = "triton"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "blake3",
  "clap",
  "memchr",
- "victory-core",
- "victory-formats",
- "victory-game",
- "victory-gpu",
- "victory-hle",
- "victory-loader",
- "victory-pe",
- "victory-shader",
+ "triton-core",
+ "triton-formats",
+ "triton-game",
+ "triton-gpu",
+ "triton-hle",
+ "triton-loader",
+ "triton-pe",
+ "triton-shader",
  "walkdir",
 ]
 
 [[package]]
-name = "victory-core"
+name = "triton-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -660,11 +660,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "victory-formats"
+name = "triton-formats"
 version = "0.1.0"
 
 [[package]]
-name = "victory-game"
+name = "triton-game"
 version = "0.1.0"
 dependencies = [
  "memchr",
@@ -672,32 +672,32 @@ dependencies = [
 ]
 
 [[package]]
-name = "victory-gpu"
+name = "triton-gpu"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "blake3",
  "tempfile",
  "tracing",
- "victory-formats",
- "victory-pipeline",
- "victory-shader",
+ "triton-formats",
+ "triton-pipeline",
+ "triton-shader",
  "windows",
  "windows-sys",
  "zlib-rs",
 ]
 
 [[package]]
-name = "victory-hle"
+name = "triton-hle"
 version = "0.1.0"
 dependencies = [
  "opus-pure",
  "tempfile",
  "tracing",
- "victory-formats",
- "victory-gpu",
- "victory-loader",
- "victory-pe",
+ "triton-formats",
+ "triton-gpu",
+ "triton-loader",
+ "triton-pe",
  "windows",
  "windows-core",
  "windows-sys",
@@ -705,7 +705,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "victory-loader"
+name = "triton-loader"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -713,17 +713,17 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tracing",
- "victory-core",
- "victory-pe",
+ "triton-core",
+ "triton-pe",
  "windows-sys",
 ]
 
 [[package]]
-name = "victory-memory-model"
+name = "triton-memory-model"
 version = "0.1.0"
 
 [[package]]
-name = "victory-pe"
+name = "triton-pe"
 version = "0.1.0"
 dependencies = [
  "object",
@@ -731,18 +731,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "victory-pipeline"
+name = "triton-pipeline"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "blake3",
  "tempfile",
  "tracing",
- "victory-core",
+ "triton-core",
 ]
 
 [[package]]
-name = "victory-shader"
+name = "triton-shader"
 version = "0.1.0"
 dependencies = [
  "thiserror",

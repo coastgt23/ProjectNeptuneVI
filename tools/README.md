@@ -10,7 +10,7 @@
   Then name it to the runtime, and the game draws the keycaps itself:
 
   ```powershell
-  $env:VICTORY_REPLACE_STREAMS = 'data.rpf@293433344=C:\mods\input_icons_kbm.gfx'
+  $env:TRITON_REPLACE_STREAMS = 'data.rpf@293433344=C:\mods\input_icons_kbm.gfx'
   ```
 
   The output is a file derived from your copy (it keeps the movie's own

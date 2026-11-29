@@ -12,4 +12,4 @@ own** `data.rpf` (standard-library Python; bring your own Barlow Condensed SemiB
 python -I tools\gfx_input_icons.py <your dump>\data.rpf mods\input_icons_kbm.gfx --font <BarlowCondensed-SemiBold.ttf>
 ```
 
-`Start-Neptune.cmd` and the launcher use it when it is here.
+`Start-Triton.cmd` and the launcher use it when it is here.

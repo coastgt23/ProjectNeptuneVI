@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-namespace Neptune;
+namespace Triton;
 
 sealed class WindowsHost : Form, IDesktopHost
 {
@@ -15,7 +15,7 @@ sealed class WindowsHost : Form, IDesktopHost
     {
         controller = new App(this, test, null);
         Text = App.Title + (test ? " (test profile)" : "");
-        try { Icon = new Icon(Path.Combine(root, "neptune.ico")); } catch { }
+        try { Icon = new Icon(Path.Combine(root, "triton.ico")); } catch { }
         BackColor = Color.FromArgb(0x11, 0x11, 0x15);
         ClientSize = new Size(1240, 800);
         MinimumSize = new Size(960, 600);
@@ -119,14 +119,14 @@ sealed class WindowsHost : Form, IDesktopHost
         var env = await CoreWebView2Environment.CreateAsync(null, controller.ProfileDirectory);
         await ui.EnsureCoreWebView2Async(env);
         var core = ui.CoreWebView2;
-        core.SetVirtualHostNameToFolderMapping("app.neptune", Path.Combine(root, "ui"), CoreWebView2HostResourceAccessKind.Allow);
+        core.SetVirtualHostNameToFolderMapping("app.triton", Path.Combine(root, "ui"), CoreWebView2HostResourceAccessKind.Allow);
         core.Settings.AreDefaultContextMenusEnabled = false;
         core.Settings.IsStatusBarEnabled = false;
         try { core.Settings.IsNonClientRegionSupportEnabled = true; } catch { }   // the header's app-region: drag
         core.WebMessageReceived += (_, e) => controller.OnMessage(e.WebMessageAsJson);
         core.NewWindowRequested += (_, e) => e.Handled = true;
-        core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith("https://app.neptune/", StringComparison.OrdinalIgnoreCase)) e.Cancel = true; };
-        core.Navigate("https://app.neptune/" + App.Page);
+        core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith("https://app.triton/", StringComparison.OrdinalIgnoreCase)) e.Cancel = true; };
+        core.Navigate("https://app.triton/" + App.Page);
     }
 
     public void Post(string json)

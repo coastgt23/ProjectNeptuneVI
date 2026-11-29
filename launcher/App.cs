@@ -1,12 +1,12 @@
-// Project Neptune launcher: the page's messages go to the launcher or the save manager.
+// Project Triton launcher: the page's messages go to the launcher or the save manager.
 // Messages to the page are built as JsonObject, which needs no reflection (Native AOT).
 using System.Text.Json.Nodes;
 
-namespace Neptune;
+namespace Triton;
 
 sealed class App
 {
-    public const string Title = "Project Neptune VI";
+    public const string Title = "Project Triton VI";
     public const string Page = "index.html";
 
     readonly IDesktopHost host;
@@ -25,7 +25,7 @@ sealed class App
             ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
             : (Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } x ? x
                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share"));
-        ProfileDirectory = Path.Combine(local, "ProjectNeptune" + (test ? "-test" : ""));
+        ProfileDirectory = Path.Combine(local, "ProjectTriton" + (test ? "-test" : ""));
         Directory.CreateDirectory(ProfileDirectory);
         saves = new SaveManager(host, test, saveDirectory);
         launch = new Launch(this, ProfileDirectory);

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data:; font-src 'self' file:; base-uri 'none'; form-action 'none'">
-<title>Project Neptune VI</title>
-<link rel="stylesheet" href="home.css?v=18">
+<title>Project Triton VI</title>
+<link rel="stylesheet" href="home.css?v=19">
 </head>
 <body class="booting">
 <svg class="sky" aria-hidden="true" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1280 800">
@@ -23,7 +23,7 @@
 <!-- ================= HOME ================= -->
 <div class="shell" id="shell">
   <nav class="rail" aria-label="Main">
-    <img class="logo" src="neptune-vi-icon.svg" width="60" height="60" alt="">
+    <img class="logo" src="triton-vi-icon.svg" width="60" height="60" alt="">
     <div class="gap"></div>
     <button class="rb on" data-view="home" aria-label="Home" title="Home"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></button>
     <button class="rb" data-view="saves" aria-label="Saves" title="Saves"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3"/><path d="M8 21v-7h8v7"/></svg></button>
@@ -34,7 +34,7 @@
 
   <main class="main">
     <header class="top drag">
-      <div class="wordmark">PROJECT NEPTUNE <span class="vi">VI</span></div>
+      <div class="wordmark">PROJECT TRITON <span class="vi">VI</span></div>
       <span class="pill" id="verPill"></span>
       <span class="pill test" id="testTag" hidden>TEST PROFILE</span>
     </header>
@@ -45,14 +45,14 @@
         <div class="col">
           <div class="hero" id="hero">
             <div class="bloom" aria-hidden="true"></div>
-            <img class="heroplanet" src="neptune-vi-icon.svg" alt="">
+            <img class="heroplanet" src="triton-vi-icon.svg" alt="">
             <svg class="heroart" aria-hidden="true" viewBox="0 0 820 330" preserveAspectRatio="xMidYMid slice">
               <circle cx="120" cy="60" r="2" fill="#D9D1F6"/><circle cx="260" cy="34" r="1.5" fill="#D9D1F6"/><circle cx="420" cy="80" r="1.5" fill="#D9D1F6"/><circle cx="60" cy="190" r="1.5" fill="#D9D1F6"/>
               <circle cx="520" cy="40" r="1.2" fill="#FEC497" fill-opacity=".8"/><circle cx="780" cy="30" r="1.4" fill="#D9D1F6"/>
             </svg>
             <div class="herobody">
               <div class="eyerow"><div class="eyebrow" id="heroEye">READY TO PLAY</div></div>
-              <h1><span class="pre">PROJECT</span> NEPTUNE <span class="vi">VI</span> <span class="hver" id="heroVer"></span></h1>
+              <h1><span class="pre">PROJECT</span> TRITON <span class="vi">VI</span> <span class="hver" id="heroVer"></span></h1>
               <div class="herosub" id="heroSub"></div>
               <div class="progress" id="warmBar" hidden><div class="bar"><i></i></div><span id="warmText">Preparing shaders…</span></div>
               <div class="grow"></div>
@@ -64,7 +64,7 @@
                   <option value="x">Sharp · 4K (Series X)</option>
                 </select>
                 <button class="ghostbtn" id="warmBtn">Warm shaders</button>
-                <!-- (Neptune) DLSS on an NVIDIA RTX card: Get DLSS, then the frame generation choice -->
+                <!-- (Triton) DLSS on an NVIDIA RTX card: Get DLSS, then the frame generation choice -->
                 <button class="ghostbtn" id="dlssBtn" hidden>Get DLSS</button>
                 <label for="dlssSel" class="sr">DLSS</label>
                 <select id="dlssSel" hidden></select>
@@ -90,6 +90,11 @@
           <div class="card big">
             <div class="eyebrow dim">CHECKS</div>
             <div class="checks" id="checks"></div>
+          </div>
+          <div class="card big diag">
+            <div class="rowhead"><div class="eyebrow dim">DIAGNOSTICS</div><button class="link" id="diagRefresh">Refresh</button></div>
+            <div class="diag-body" id="diagBody"><div class="sub">No run log yet</div></div>
+            <div class="diag-acts"><button class="ghostbtn sm" id="diagCopy">Copy summary</button><button class="ghostbtn sm" id="diagLogs">Open logs</button></div>
           </div>
           <div class="grow"></div>
           <div class="fine">No game files included. Uses your own legally dumped copy. Nothing is uploaded.</div>
@@ -164,7 +169,7 @@
   </div>
 </div>
 
-<!-- ================= DLSS (Neptune): NVIDIA's files on the player's word, then the choice ================= -->
+<!-- ================= DLSS (Triton): NVIDIA's files on the player's word, then the choice ================= -->
 <div class="dlg" id="dlssDlg" hidden>
   <div class="dlgcard" role="dialog" aria-modal="true" aria-labelledby="dlssTitle">
     <div class="wtitle" id="dlssTitle">NVIDIA RTX card detected</div>
@@ -174,7 +179,7 @@
   </div>
 </div>
 
-<!-- ================= Play before the shaders are prepared (Neptune) ================= -->
+<!-- ================= Play before the shaders are prepared (Triton) ================= -->
 <div class="dlg" id="warmDlg" hidden>
   <div class="dlgcard" role="dialog" aria-modal="true" aria-labelledby="warmDlgTitle">
     <div class="wtitle" id="warmDlgTitle">Shaders are not prepared for this build</div>
@@ -193,8 +198,8 @@
   <div class="wplanet wglow" aria-hidden="true"></div>
   <div class="wcard drag-none" id="wcard">
     <div class="whead">
-      <img src="neptune-vi-icon.svg" width="48" height="48" alt="">
-      <div><div class="wtitle">Welcome to Project Neptune VI</div><div class="sub">Three quick steps, then you can play.</div></div>
+      <img src="triton-vi-icon.svg" width="48" height="48" alt="">
+      <div><div class="wtitle">Welcome to Project Triton VI</div><div class="sub">Three quick steps, then you can play.</div></div>
     </div>
     <ol class="steps" aria-label="Setup steps">
       <li data-step="0" class="on"><b>1</b> · Your game dump</li>
@@ -214,7 +219,7 @@
   </div>
 </div>
 
-<script src="home.js?v=17"></script>
+<script src="home.js?v=18"></script>
 <script src="frame.js?v=2"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// Project Neptune launcher. The save manager below comes from VI Save Manager (keep, load, share and import saves).
+// Project Triton launcher. The save manager below comes from VI Save Manager (keep, load, share and import saves).
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Text;
@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
-namespace Neptune;
+namespace Triton;
 
 static class Program
 {
@@ -16,7 +16,7 @@ static class Program
     {
         bool test = args.Contains("--test", StringComparer.OrdinalIgnoreCase);
         // one window at a time (per edition, and the test profile apart): a second start shows the first one
-        var name = "ProjectNeptune" + (test ? "-test" : "");
+        var name = "ProjectTriton" + (test ? "-test" : "");
         using var single = new Mutex(true, (OperatingSystem.IsWindows() ? @"Local\" : "") + name + "-single", out bool first);
         if (!first)
         {
@@ -43,7 +43,7 @@ static class Program
             }
             if (args[i] == "--help" || args[i] == "-h")
             {
-                Console.WriteLine("Usage: ProjectNeptuneVI [--test | --save-dir PATH]");
+                Console.WriteLine("Usage: ProjectTritonVI [--test | --save-dir PATH]");
                 return 0;
             }
             Console.Error.WriteLine($"Unrecognized or incomplete argument: {args[i]}. See --help.");
@@ -179,32 +179,32 @@ sealed class SaveManager(IDesktopHost host, bool test, string? saveDirectory)
         while (Directory.Exists(Path.Combine(parent, n))) n = $"{name} ({i++})";
         return n;
     }
-    // a VIctory build that is running would write over a save loaded under it
+    // a Triton build that is running would write over a save loaded under it
     bool GameRunning()
     {
         if (test) return false;
         if (OperatingSystem.IsLinux())
         {
-            static bool IsVictory(string value)
+            static bool IsTriton(string value)
             {
                 var name = Path.GetFileName(value.Replace('\\', '/'));
-                return name.Equals("victory", StringComparison.OrdinalIgnoreCase) || name.Equals("victory.exe", StringComparison.OrdinalIgnoreCase);
+                return name.Equals("triton", StringComparison.OrdinalIgnoreCase) || name.Equals("triton.exe", StringComparison.OrdinalIgnoreCase);
             }
             foreach (var pid in Directory.EnumerateDirectories("/proc"))
             {
                 if (!char.IsAsciiDigit(Path.GetFileName(pid)[0])) continue;
                 try
                 {
-                    if (IsVictory(File.ReadAllText(Path.Combine(pid, "comm")).TrimEnd())) return true;
+                    if (IsTriton(File.ReadAllText(Path.Combine(pid, "comm")).TrimEnd())) return true;
                     var args = File.ReadAllText(Path.Combine(pid, "cmdline")).Split('\0', 3);
-                    if (IsVictory(args[0]) || (args.Length > 1 && Path.GetFileName(args[0]).StartsWith("wine", StringComparison.Ordinal) && IsVictory(args[1]))) return true;
+                    if (IsTriton(args[0]) || (args.Length > 1 && Path.GetFileName(args[0]).StartsWith("wine", StringComparison.Ordinal) && IsTriton(args[1]))) return true;
                 }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
             }
             return false;
         }
-        try { return Process.GetProcessesByName("victory").Length > 0; } catch { return false; }
+        try { return Process.GetProcessesByName("triton").Length > 0; } catch { return false; }
     }
     static void Open(string path) { try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch { } }
 
@@ -380,7 +380,7 @@ sealed class SaveManager(IDesktopHost host, bool test, string? saveDirectory)
     }
 
     // one zip into the kept saves; its name there. `shipped`: a starter save from the release's saves folder,
-    // named after its zip, with "Shipped with Project Neptune VI" before its own note.
+    // named after its zip, with "Shipped with Project Triton VI" before its own note.
     string ImportZip(string file, bool shipped)
     {
         var tmp = Path.Combine(Path.GetTempPath(), "vism-" + Guid.NewGuid().ToString("N"));
@@ -400,7 +400,7 @@ sealed class SaveManager(IDesktopHost host, bool test, string? saveDirectory)
                 if (!shipped) name = (string?)info?["name"] ?? name;
                 note = (string?)info?["note"] ?? "";
             }
-            if (shipped) note = "Shipped with Project Neptune VI" + (note.Length > 0 ? " · " + note : "");
+            if (shipped) note = "Shipped with Project Triton VI" + (note.Length > 0 ? " · " + note : "");
             name = Unique(SnapsRoot, SafeName(name).Length > 0 ? SafeName(name) : "Imported save");
             var target = Path.Combine(SnapsRoot, name);
             foreach (var user in Directory.GetDirectories(root).Where(c => UserFolder.IsMatch(Path.GetFileName(c))))
@@ -412,7 +412,7 @@ sealed class SaveManager(IDesktopHost host, bool test, string? saveDirectory)
         finally { try { DeleteDir(tmp); } catch { } }
     }
 
-    // ---- (Neptune) starter saves: the zips in the saves folder beside the launcher (launcher/saves in the
+    // ---- (Triton) starter saves: the zips in the saves folder beside the launcher (launcher/saves in the
     //      source tree) are taken into the kept saves once each, by file name and size, remembered in
     //      shipped-saves.txt in the profile: a shipped save the player deleted does not come back. Nothing is
     //      loaded: they are listed like any import, with Load.

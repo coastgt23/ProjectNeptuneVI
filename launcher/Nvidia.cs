@@ -1,14 +1,14 @@
-// (Neptune) NVIDIA DLSS upscaling and DLSS Frame Generation run on NVIDIA's own Streamline DLLs, which are
+// (Triton) NVIDIA DLSS upscaling and DLSS Frame Generation run on NVIDIA's own Streamline DLLs, which are
 // not ours to ship. Settings › Graphics has a button that, when the player presses it (never on its own), fetches
 // NVIDIA's Streamline SDK release from NVIDIA's GitHub, checks its size and SHA-256, keeps only the few DLLs a run
-// needs (bin\x64, not the development ones) in %LOCALAPPDATA%\Neptune\streamline, and keeps each only when it has a
+// needs (bin\x64, not the development ones) in %LOCALAPPDATA%\Triton\streamline, and keeps each only when it has a
 // valid Authenticode signature by "NVIDIA Corporation". The request is anonymous: a plain GET of that one fixed URL.
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
-namespace Neptune;
+namespace Triton;
 
 static class Streamline
 {
@@ -24,7 +24,7 @@ static class Streamline
     // DLSS upscaling: 56.6 MB more
     static readonly string[] Upscale = ["sl.dlss.dll", "nvngx_dlss.dll"];
 
-    public static string DefaultDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Neptune", "streamline");
+    public static string DefaultDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Triton", "streamline");
 
     public static string[] Needed(bool framegen, bool dlss) => [.. Base, .. framegen ? FrameGen : [], .. dlss ? Upscale : []];
 
@@ -109,7 +109,7 @@ static class Streamline
             using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(60) })
             using (var req = new HttpRequestMessage(HttpMethod.Get, Url))
             {
-                req.Headers.UserAgent.ParseAdd("ProjectNeptuneVI");
+                req.Headers.UserAgent.ParseAdd("ProjectTritonVI");
                 using var res = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
                 if (!res.IsSuccessStatusCode) { Say("error", $"GitHub answered {(int)res.StatusCode}: nothing was downloaded."); return; }
                 using var from = await res.Content.ReadAsStreamAsync();

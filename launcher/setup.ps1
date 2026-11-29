@@ -1,5 +1,5 @@
-# First-run set-up for Neptune: installs what building needs (winget asks before each install), then
-# builds the game (target\release\victory.exe) and the launcher. Run by Neptune-Launcher.cmd; safe to run again.
+# First-run set-up for Triton: installs what building needs (winget asks before each install), then
+# builds the game (target\release\triton.exe) and the launcher. Run by Triton-Launcher.cmd; safe to run again.
 #   -Check   only say what is missing, install and build nothing
 param([switch]$Check)
 $ErrorActionPreference = 'Stop'
@@ -9,8 +9,8 @@ $root = Split-Path $PSScriptRoot -Parent
 # the first run and every warm-up into a stall (or a failure). Say so before the long
 # build, and name the file that moves the cache; the file itself holds this PC's paths.
 function Test-CacheDrive {
-  $pin = Join-Path $root 'neptune-cache.txt'
-  $dir = Join-Path $env:LOCALAPPDATA 'Neptune\cache'
+  $pin = Join-Path $root 'triton-cache.txt'
+  $dir = Join-Path $env:LOCALAPPDATA 'Triton\cache'
   if (Test-Path $pin) {
     $line = Get-Content $pin | Where-Object { $_.Trim() } | Select-Object -First 1
     if ($line) { $dir = $line.Trim().Trim('"') }
@@ -38,7 +38,7 @@ function Test-Msvc {
 }
 function Install([string]$what, [string]$id, [string[]]$more = @()) {
   if (-not (Test-Tool winget)) {
-    throw "$what is missing and winget is not on this PC. Install it by hand, then run Neptune-Launcher.cmd again."
+    throw "$what is missing and winget is not on this PC. Install it by hand, then run Triton-Launcher.cmd again."
   }
   Write-Host "`nInstalling $what (winget $id)..." -ForegroundColor Cyan
   winget install --id $id --exact --source winget @more
@@ -48,21 +48,21 @@ function Install([string]$what, [string]$id, [string[]]$more = @()) {
 
 Update-Path
 Test-CacheDrive
-$game = Join-Path $root 'target\release\victory.exe'
-# (Neptune) neptune-build.txt beside Neptune-Launcher.cmd: its first line is the folder of a victory.exe
+$game = Join-Path $root 'target\release\triton.exe'
+# (Triton) triton-build.txt beside Triton-Launcher.cmd: its first line is the folder of a triton.exe
 # built elsewhere (or that exe). Then that build is used, and no game is built or installed for here.
-$pinFile = Join-Path $root 'neptune-build.txt'
+$pinFile = Join-Path $root 'triton-build.txt'
 if (Test-Path $pinFile) {
   $line = Get-Content $pinFile | Where-Object { $_.Trim() } | Select-Object -First 1
   if ($line) {
     $p = $line.Trim().Trim('"')
-    $game = if ($p -like '*.exe') { $p } else { Join-Path $p 'victory.exe' }
+    $game = if ($p -like '*.exe') { $p } else { Join-Path $p 'triton.exe' }
     if (-not $Check -and -not (Test-Path $game)) {
-      throw "neptune-build.txt points at $game, which is not there. Build it, or fix or delete neptune-build.txt."
+      throw "triton-build.txt points at $game, which is not there. Build it, or fix or delete triton-build.txt."
     }
   }
 }
-$app = Join-Path $root 'launcher\dist\ProjectNeptuneVI\ProjectNeptuneVI.exe'
+$app = Join-Path $root 'launcher\dist\ProjectTritonVI\ProjectTritonVI.exe'
 $needs = [ordered]@{
   '.NET 8 SDK (builds the launcher)'           = -not (Test-Path $app) -and -not (Test-Tool dotnet)
   'Rust (builds the game)'                     = -not (Test-Path $game) -and -not (Test-Tool cargo)
@@ -81,7 +81,7 @@ if ($needs['.NET 8 SDK (builds the launcher)']) { Install 'the .NET 8 SDK' 'Micr
 if (-not (Test-Path $game)) {
   Write-Host "`nBuilding the game (the first time takes several minutes)..." -ForegroundColor Cyan
   Push-Location $root
-  try { cargo build --release --locked -p victory; if ($LASTEXITCODE -ne 0) { throw 'Building the game failed.' } } finally { Pop-Location }
+  try { cargo build --release --locked -p triton; if ($LASTEXITCODE -ne 0) { throw 'Building the game failed.' } } finally { Pop-Location }
 }
 if (-not (Test-Path $app)) {
   Write-Host "`nBuilding the launcher..." -ForegroundColor Cyan

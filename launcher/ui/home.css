@@ -1,4 +1,4 @@
-/* Project Neptune VI, the player's launcher: the Vice Sunset theme (brand guidelines & UI kit) */
+/* Project Triton VI, the player's launcher: the Vice Sunset theme (brand guidelines & UI kit) */
 
 @font-face { font-family: "Chakra Petch"; src: url(fonts/ChakraPetch-Regular.woff2) format("woff2"); font-weight: 400; font-display: block; }
 @font-face { font-family: "Chakra Petch"; src: url(fonts/ChakraPetch-Medium.woff2) format("woff2"); font-weight: 500; font-display: block; }
@@ -131,6 +131,15 @@ h2.big { font-size: 26px; }
 .checks { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; font-size: 13px; }
 .checks > div { display: flex; justify-content: space-between; gap: 10px; }
 .checks span:last-child { text-align: right; }
+
+/* ---------------- live diagnostics ---------------- */
+.diag-body { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; font-size: 12px; }
+.diag-line { display: flex; justify-content: space-between; gap: 10px; }
+.diag-line > span:first-child { color: var(--muted); }
+.diag-line > span:last-child { text-align: right; }
+.diag-last { margin: 4px 0 0; max-height: 58px; overflow: auto; font: 11px/1.4 var(--mono); color: var(--dim); white-space: pre-wrap; word-break: break-word; user-select: text; }
+.diag-acts { display: flex; gap: 8px; margin-top: 12px; }
+.diag-acts .ghostbtn.sm { flex: 1; height: 34px; padding: 0 8px; font-size: 12px; }
 
 /* ---------------- saves page ---------------- */
 .acts { display: flex; gap: 8px; align-items: center; }
@@ -318,11 +327,11 @@ button.pill:hover { border-color: #4A4A5C; color: var(--soft); }
 .welcome.enter .wplanet { transform: translate(90px, 90px) scale(.78); }
 .welcome:not(.leaving) .wplanet { transition: transform 1600ms cubic-bezier(.16, .84, .24, 1); }
 
-/* ================= Project Neptune VI: Vice Sunset ================= */
+/* ================= Project Triton VI: Vice Sunset ================= */
 body { background: radial-gradient(900px 520px at 88% -8%, rgba(233,99,155,.07), transparent 70%), var(--bg); }
 .sky { opacity: .7; }
 
-/* the wordmark: NEPTUNE in white, VI in the sunset */
+/* the wordmark: TRITON in white, VI in the sunset */
 .wordmark { font: 700 20px var(--head); letter-spacing: .16em; color: var(--text); }
 .wordmark.sm { font: 700 20px var(--head); letter-spacing: .04em; }
 .vi { background: var(--sunset); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
@@ -441,7 +450,7 @@ select option { background: #15151A; color: #F8F5FF; }
     radial-gradient(closest-side at 36% 40%, rgba(233,99,199,.3), rgba(233,99,199,.1) 50%, rgba(233,99,199,0) 85%),
     radial-gradient(closest-side at 24% 26%, rgba(152,139,208,.2), rgba(152,139,208,.07) 50%, rgba(152,139,208,0) 80%); }
 
-/* Project Neptune VI: "PROJECT" sits on its own line above NEPTUNE VI in the hero, smaller and lavender */
+/* Project Triton VI: "PROJECT" sits on its own line above TRITON VI in the hero, smaller and lavender */
 .hero h1 .pre { display: block; font-size: .42em; letter-spacing: .32em; color: var(--lavender); margin-bottom: 2px; }
 
 /* the main buttons are the theme's pink (they were peach), and the small pill buttons use
@@ -456,7 +465,7 @@ select option { background: #15151A; color: #F8F5FF; }
 .setupcorner span { font: 600 12px var(--ui); letter-spacing: .32em; color: var(--coral); }
 .setupcorner .setupbtn { background: var(--coral); color: #17131C; height: 28px; padding: 0 16px; }
 .setupcorner .setupbtn:hover { background: #F78A93; color: #17131C; }
-/* PROJECT starts exactly above the N of NEPTUNE (the smaller letters sit further in on their own) */
+/* PROJECT starts exactly above the N of TRITON (the smaller letters sit further in on their own) */
 .hero h1 .pre { margin-left: .086em; }   /* measured on Windows: +2.6 px at this size puts the P on the N's edge */
 /* the ! where the problem is */
 .bang { display: inline-block; width: 16px; height: 16px; border-radius: 50%; background: var(--coral); color: #17131C;
@@ -479,7 +488,7 @@ select option { background: #15151A; color: #F8F5FF; }
 /* the Play row wraps when it doesn't fit */
 .heroacts { flex-wrap: wrap; row-gap: 10px; }
 
-/* (Neptune) DLSS: the home control beside Warm shaders, and its dialog */
+/* (Triton) DLSS: the home control beside Warm shaders, and its dialog */
 #dlssSel { width: 170px; flex: none; }
 .dlg { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 24px;
   background: rgba(8, 8, 12, .72); app-region: no-drag; -webkit-app-region: no-drag; }
@@ -488,7 +497,7 @@ select option { background: #15151A; color: #F8F5FF; }
 .dlgcard .sub { line-height: 1.5; }
 .dlgfoot { display: flex; gap: 10px; justify-content: flex-end; align-items: center; }
 #dlssBody:empty { display: none; }
-/* (Neptune) the Play dialog's tick */
+/* (Triton) the Play dialog's tick */
 .dlgtick { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--soft); cursor: pointer; user-select: none; }
-/* (Neptune) the warm-up bar once it has a percentage: filled to it, no moving stripe */
+/* (Triton) the warm-up bar once it has a percentage: filled to it, no moving stripe */
 .bar i.fill { animation: none; transform: none; }

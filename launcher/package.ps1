@@ -1,9 +1,9 @@
-# Packs a player's release of Project Neptune VI: the published launcher (dist\ProjectNeptuneVI, made by
-# build.ps1), a victory.exe, release.json, the starter saves, the licence, a README.txt and the source of
-# the release (source\ProjectNeptuneVI-v<version>-src.zip, git archive of HEAD: commit before packing), as
-# ProjectNeptuneVI-v<version>.zip with its SHA-256 in ProjectNeptuneVI-v<version>.zip.sha256.
-# It builds nothing and stops nothing: the published folder and victory.exe are only read.
-#   .\package.ps1 -Version 0.9.2 -Runner E:\builds\release\victory.exe [-Out E:\releases]
+# Packs a player's release of Project Triton VI: the published launcher (dist\ProjectTritonVI, made by
+# build.ps1), a triton.exe, release.json, the starter saves, the licence, a README.txt and the source of
+# the release (source\ProjectTritonVI-v<version>-src.zip, git archive of HEAD: commit before packing), as
+# ProjectTritonVI-v<version>.zip with its SHA-256 in ProjectTritonVI-v<version>.zip.sha256.
+# It builds nothing and stops nothing: the published folder and triton.exe are only read.
+#   .\package.ps1 -Version 0.9.2 -Runner E:\builds\release\triton.exe [-Out E:\releases]
 param(
   [Parameter(Mandatory = $true)][string]$Version,
   [Parameter(Mandatory = $true)][string]$Runner,
@@ -14,13 +14,13 @@ $ErrorActionPreference = 'Stop'
 # (the defaults are set here: Windows PowerShell 5.1 has no $PSScriptRoot yet inside param())
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $Out) { $Out = Join-Path $here 'dist' }
-if (-not $Dist) { $Dist = Join-Path $here 'dist\ProjectNeptuneVI' }
+if (-not $Dist) { $Dist = Join-Path $here 'dist\ProjectTritonVI' }
 if ($Version -notmatch '^\d+(\.\d+){1,3}([-+][A-Za-z0-9.]+)?$') { throw "-Version must look like 0.9.2" }
-if (-not (Test-Path -LiteralPath (Join-Path $Dist 'ProjectNeptuneVI.exe'))) { throw "No published launcher in ${Dist}: run build.ps1 first." }
-if (-not (Test-Path -LiteralPath $Runner -PathType Leaf) -or (Split-Path $Runner -Leaf) -ne 'victory.exe') { throw "-Runner must be a victory.exe" }
+if (-not (Test-Path -LiteralPath (Join-Path $Dist 'ProjectTritonVI.exe'))) { throw "No published launcher in ${Dist}: run build.ps1 first." }
+if (-not (Test-Path -LiteralPath $Runner -PathType Leaf) -or (Split-Path $Runner -Leaf) -ne 'triton.exe') { throw "-Runner must be a triton.exe" }
 $Dist = (Resolve-Path -LiteralPath $Dist).Path.TrimEnd('\')
 $repo = Split-Path $PSScriptRoot -Parent
-$name = "ProjectNeptuneVI-v$Version"
+$name = "ProjectTritonVI-v$Version"
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path -LiteralPath $Out).Path
 $stage = Join-Path $Out "$name-staging"
@@ -33,7 +33,7 @@ $left = New-Object System.Collections.Generic.List[string]
 Get-ChildItem -LiteralPath $Dist -Recurse -File | ForEach-Object {
   $rel = $_.FullName.Substring($Dist.Length + 1)
   $leaf = $_.Name
-  if ($leaf -in @('neptune-build.txt', 'neptune-cache.txt', 'release.json', 'commit.txt', 'victory.exe') -or
+  if ($leaf -in @('triton-build.txt', 'triton-cache.txt', 'release.json', 'commit.txt', 'triton.exe') -or
       $leaf -like '*.pdb' -or $leaf -like '*.old' -or $leaf -like 'sl.*.dll' -or $leaf -like 'nvngx*.dll' -or
       $leaf -like 'amd_fidelityfx*.dll' -or $leaf -like 'amd_*.dll' -or
       $leaf -like 'Microsoft.Web.WebView2.*.xml') { $left.Add($rel); return }
@@ -41,7 +41,7 @@ Get-ChildItem -LiteralPath $Dist -Recurse -File | ForEach-Object {
   New-Item -ItemType Directory -Force (Split-Path $to -Parent) | Out-Null
   Copy-Item -LiteralPath $_.FullName -Destination $to
 }
-Copy-Item -LiteralPath $Runner -Destination (Join-Path $stage 'victory.exe')
+Copy-Item -LiteralPath $Runner -Destination (Join-Path $stage 'triton.exe')
 
 # the starter saves (normally in the published folder already), the mods folder's README, the licence
 $saves = Join-Path $stage 'saves'
@@ -65,18 +65,18 @@ $srcZip = Join-Path $srcDir "$name-src.zip"
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $srcZip)) { throw "The source could not be exported (git archive HEAD in $repo): a release is not packed without its source." }
 if ((& git -C $repo status --porcelain --untracked-files=no) -ne $null) { Write-Host "Note: uncommitted changes are not in the source zip (it holds HEAD)." -ForegroundColor Yellow }
 
-# release.json: what the launcher reads beside victory.exe (version; date and commit are shown)
+# release.json: what the launcher reads beside triton.exe (version; date and commit are shown)
 $release = [ordered]@{ version = $Version; date = (Get-Date -Format 'yyyy-MM-dd') }
 try { $commit = (& git -C $repo rev-parse --short=9 HEAD 2>$null); if ($LASTEXITCODE -eq 0 -and $commit) { $release.commit = "$commit".Trim() } } catch { }
 [System.IO.File]::WriteAllText((Join-Path $stage 'release.json'), ($release | ConvertTo-Json -Compress), (New-Object System.Text.UTF8Encoding $false))
 
 $readme = @"
-Project Neptune VI $Version
+Project Triton VI $Version
 
 Runs an Xbox Series title on Windows from your own dump. No game files are included.
 
-1. Unpack this zip anywhere you can write to (not Program Files), for example C:\Games\ProjectNeptuneVI.
-2. Run ProjectNeptuneVI.exe and pick your dump's game_scarlett_master.exe.
+1. Unpack this zip anywhere you can write to (not Program Files), for example C:\Games\ProjectTritonVI.
+2. Run ProjectTritonVI.exe and pick your dump's game_scarlett_master.exe.
 3. Press Play once and wait until you are in the game. This first start is slow and the picture is
    incomplete for a while: the game is listing its shaders. Then close the game.
 4. Press Warm shaders once (20 to 60 minutes, depending on the PC). From then on Play starts normally.

@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace Neptune;
+namespace Triton;
 
 // GTK owns the window and dialogs. WebKit hosts the same bundled page as WebView2.
 sealed class LinuxHost(bool test, string? saveDirectory) : IDesktopHost
@@ -39,7 +39,7 @@ sealed class LinuxHost(bool test, string? saveDirectory) : IDesktopHost
         Connect(window, "window-state-event", new StateCallback(StateChanged));
         gtk_window_set_position(window, 1); // GTK_WIN_POS_CENTER
         // GTK reads SVG icons through gdk-pixbuf
-        gtk_window_set_icon_from_file(window, Path.Combine(AppContext.BaseDirectory, "ui", "neptune-vi-icon.svg"), IntPtr.Zero);
+        gtk_window_set_icon_from_file(window, Path.Combine(AppContext.BaseDirectory, "ui", "triton-vi-icon.svg"), IntPtr.Zero);
         Connect(window, "destroy", new DestroyCallback((_, _) => { closed = true; gtk_main_quit(); }));
 
         var context = webkit_web_context_new_ephemeral();
@@ -135,7 +135,7 @@ sealed class LinuxHost(bool test, string? saveDirectory) : IDesktopHost
 
     public string[] ChooseImports() => ChooseFiles("Import GTA VI saves", 0, multi: true);
 
-    public string? ChooseSaveFolder(string? current) => ChooseFiles("Select the VIctory saves folder", 2,
+    public string? ChooseSaveFolder(string? current) => ChooseFiles("Select the Triton saves folder", 2,
         current ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)).FirstOrDefault();
 
     public void RevealExport(string path)

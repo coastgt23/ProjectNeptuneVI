@@ -1,4 +1,4 @@
-// (Neptune) Keyboard and mouse prompt icons for the title's `input_icons` movie, made at Play from the
+// (Triton) Keyboard and mouse prompt icons for the title's `input_icons` movie, made at Play from the
 // player's own data.rpf. A C# port of tools/gfx_input_icons.py (commit f47255b9b): the same
 // output byte for byte for the same data.rpf and font. Read that file's header for the format: the retail movie
 // (GFX v42, 28148 bytes, a zlib stream in data.rpf at 293433344) keeps every tag but its art (DefineShape3 and
@@ -7,7 +7,7 @@
 // outlines, 6 px round strokes.
 //
 // The result is the player's own derived file (it carries the retail movie's AS3 bytecode): it is written to
-// %LOCALAPPDATA%\Neptune and never belongs in the repository. No font ships with Neptune and nothing is
+// %LOCALAPPDATA%\Triton and never belongs in the repository. No font ships with Triton and nothing is
 // downloaded: a system font is used (Fonts below). The keycap sizes are measured against the font used, as the
 // tool's are: single letters sit in a 192-unit key at 108 units, which any bold sans fits; word keys grow
 // with their text, and the stick keys scale their text to fit.
@@ -15,7 +15,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Neptune;
+namespace Triton;
 
 static class KeyIcons
 {
@@ -72,7 +72,7 @@ static class KeyIcons
         catch { return null; }
     }
 
-    // ---- at Play: the file for VICTORY_REPLACE_STREAMS, made when missing or out of date; null (and one log
+    // ---- at Play: the file for TRITON_REPLACE_STREAMS, made when missing or out of date; null (and one log
     //      line) when it can't be. Fast (tens of ms when made, a few file checks otherwise); call off the UI thread.
     public static string? Ensure(string gameDir, List<string> notes)
     {
@@ -83,7 +83,7 @@ static class KeyIcons
             string? fontPath = null; Font? font = null;
             foreach (var p in Fonts()) if (Usable(p) is Font f) { fontPath = p; font = f; break; }
             if (font == null) { notes.Add($"keyboard prompt icons: none of these fonts is there with the letters ({string.Join(", ", Fonts())}): the game shows pad buttons"); return null; }
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Neptune");
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Triton");
             var gfx = Path.Combine(dir, "input_icons_kbm.gfx");
             var side = Path.Combine(dir, "input_icons_kbm.txt");
             // what it was made from: data.rpf's size and time, and the font

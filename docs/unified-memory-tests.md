@@ -1,9 +1,9 @@
 # Unified memory: witnesses, tools and what they found
 
-Status 2026-11-27, on the Neptune 1.0 base at `7f8167d`. Contract and rules:
-`unified-memory.md`. On this branch: the reference model (`crates/victory-memory-model`) and
-the host mechanism matrix probe (`crates/victory-gpu/src/inplace/matrix.rs`). Neither changes
-what `victory.exe` does: the model is a crate of its own, and the probe is a test. The fake
+Status 2026-11-27, on the Triton 1.0 base at `7f8167d`. Contract and rules:
+`unified-memory.md`. On this branch: the reference model (`crates/triton-memory-model`) and
+the host mechanism matrix probe (`crates/triton-gpu/src/inplace/matrix.rs`). Neither changes
+what `triton.exe` does: the model is a crate of its own, and the probe is a test. The fake
 backend and the census were built and run on build m (pv `2080222`) and are not ported to this
 base yet ("Not on this base yet"). Their findings on build m are below, each with what this
 base changes about it. What this base's own counters and checks say on an RTX 2080 Ti:
@@ -37,13 +37,13 @@ W5 never loops without a bound: a hung dispatch resets the display driver.
 
 | Tool | Command (PowerShell, repository root) | Success | Answers |
 |---|---|---|---|
-| reference model | `cargo test --locked -p victory-memory-model` | `16 passed`, no GPU, under a second | whether a publication machine meets the contract on each witness, under every schedule |
-| matrix, software adapter | `cargo test --locked -p victory-gpu --lib inplace::matrix` | `warp_matrix_answers_every_cell_and_the_control_works ... ok` | that the probe itself works; WARP passes every cell |
-| matrix, this PC's card | `$env:VICTORY_INPLACE_TEST_CARD = '1'` (or `'2'`), then `cargo test --locked -p victory-gpu --release --features diagnostics --lib card_matrix -- --nocapture` | one `cell \| use \| candidate \| legal \| works \| cost` line per cell, then the witnesses | which ways this card can read and write bytes the CPU also stores, and at what cost |
+| reference model | `cargo test --locked -p triton-memory-model` | `16 passed`, no GPU, under a second | whether a publication machine meets the contract on each witness, under every schedule |
+| matrix, software adapter | `cargo test --locked -p triton-gpu --lib inplace::matrix` | `warp_matrix_answers_every_cell_and_the_control_works ... ok` | that the probe itself works; WARP passes every cell |
+| matrix, this PC's card | `$env:TRITON_INPLACE_TEST_CARD = '1'` (or `'2'`), then `cargo test --locked -p triton-gpu --release --features diagnostics --lib card_matrix -- --nocapture` | one `cell \| use \| candidate \| legal \| works \| cost` line per cell, then the witnesses | which ways this card can read and write bytes the CPU also stores, and at what cost |
 
 The matrix on the card: 1 turns the D3D12 debug layer on, which gives the legal answers (it
 needs the Windows optional feature "Graphics Tools"); 2 turns it off and gives the costs. Run
-it alone, not beside a run of the title: it takes the machine-wide mutex `VictoryGpu` first and
+it alone, not beside a run of the title: it takes the machine-wide mutex `TritonGpu` first and
 gives up after 10 minutes. It uses synthetic bytes in its own heaps and queues and touches
 nothing of a title's. Results from another card are wanted, a card with `GPU_UPLOAD` heaps
 above all: the RTX 2080 Ti refuses them.
@@ -95,38 +95,38 @@ use, GPU costs the best of five timed runs after 300 ms of warm-up. Each cell re
 The fake backend runs the model's programs through the tracker's own code (`Shadow` over host
 arenas, the write-watch journal, the guards over two views of a section) behind a fake GPU, and
 follows what the host and the queues do around it step by step. Its explorer runs every
-schedule up to reordering of steps that commute. The census (`VICTORY_CENSUS`) recorded what
-the tracker saw of a run, with no byte of the title, and `victory memory-census` printed answers
+schedule up to reordering of steps that commute. The census (`TRITON_CENSUS`) recorded what
+the tracker saw of a run, with no byte of the title, and `triton memory-census` printed answers
 per range. Measured on build m, RTX 2080 Ti, with that build's play set and with a control set
-(`VICTORY_RELAY=2`, `VICTORY_CARD_BUFFERS_MIN_MB=16`, `VICTORY_CARD_BUFFERS_MB=512`,
-`VICTORY_TEXTURE_ROOM_PERCENT=97`).
+(`TRITON_RELAY=2`, `TRITON_CARD_BUFFERS_MIN_MB=16`, `TRITON_CARD_BUFFERS_MB=512`,
+`TRITON_TEXTURE_ROOM_PERCENT=97`).
 
 | Finding on build m | On this base |
 |---|---|
 | W1 to W4, W6 to W9 (W8 with its store after the remap), W11, W10 and 40 generated programs pass under the default order | not run here |
-| W1b fails: the relay's merge read word 3 as 0, the CPU stored 1, and the write-back of the whole stretch put 0 back. Writing back only the card's runs passes it; through the kernel that cost 4.5 times the frame time, by plain copies 8 percent with the control set and nothing seen under the play set | closed by reading, not by a witness: what shaders wrote reaches title memory only through `put_changed` (the relay's merge and both card merges), and with the safe copy on, the default, it stores the dwords that differ and no other byte. `VICTORY_EXACT_BACK=0` restores the whole stretch. Without the safe copy a piece of more than 64 runs has them joined over gaps of 32 bytes, where the old race is left |
+| W1b fails: the relay's merge read word 3 as 0, the CPU stored 1, and the write-back of the whole stretch put 0 back. Writing back only the card's runs passes it; through the kernel that cost 4.5 times the frame time, by plain copies 8 percent with the control set and nothing seen under the play set | closed by reading, not by a witness: what shaders wrote reaches title memory only through `put_changed` (the relay's merge and both card merges), and with the safe copy on, the default, it stores the dwords that differ and no other byte. `TRITON_EXACT_BACK=0` restores the whole stretch. Without the safe copy a piece of more than 64 runs has them joined over gaps of 32 bytes, where the old race is left |
 | W8 without a store after the remap fails: nothing tells a copy of a remap, so it keeps the old word. No mapping generations | no generations here either (read, not run). A remap tells no copy: it drops the range's guards, and the copy reads the pages again when the journal next says they were written. A write-back takes no lock that keeps a remap out; it looks at the change counter again only after a store has failed, so a remap that ends between its read and its store, on pages that stay mapped, is not seen. No test remaps between a submission and its landing |
-| under `VICTORY_THIN=1` the submit thread could lose its wake-up (`release_held`'s try-lock with `AGAIN`), and a race-free program stalls. A fix was searched to its end in a model of the handoff | that path is gone: `release_held` is one mutex again, and submissions go through the line of `queue/behind.rs` (on with `VICTORY_THIN=1`). Read: its thread looks at the line again every millisecond while an entry stands at a wait, so a lost wake-up costs a millisecond and cannot stall it. A wait not met at a present is forced and counted on the frame line: 0 in every run below |
+| under `TRITON_THIN=1` the submit thread could lose its wake-up (`release_held`'s try-lock with `AGAIN`), and a race-free program stalls. A fix was searched to its end in a model of the handoff | that path is gone: `release_held` is one mutex again, and submissions go through the line of `queue/behind.rs` (on with `TRITON_THIN=1`). Read: its thread looks at the line again every millisecond while an entry stands at a wait, so a lost wake-up costs a millisecond and cannot stall it. A wait not met at a present is forced and counted on the frame line: 0 in every run below |
 | The title looks at fences in memory and waits on none through a queue (618 polls, no event, for 6,837 fence moves) | a monitor of observed completion has to take a fence move as observed |
 | Both sides store into 735 of 3,370 card copies under the play set (106 copies with the control set): twins and differences are the common path. One 182.5 MB buffer took 22,923 faulting CPU stores under submissions that may store into it | the same title; not measured here |
 | 947 of 1,204 windows were remapped after a submission used them, yet of 515,000 to 556,000 remaps a run none fell on bytes a submission in the air may store | the same title; not measured here |
-| In 1,438,060 merged stretches (71 GB) `VICTORY_MERGE_RACE=1` saw no title byte put back to an older value, and none in nine play-set runs | the counter is not on this base. It was a lower bound: it missed a store that landed while the write-back ran |
+| In 1,438,060 merged stretches (71 GB) `TRITON_MERGE_RACE=1` saw no title byte put back to an older value, and none in nine play-set runs | the counter is not on this base. It was a lower bound: it missed a store that landed while the write-back ran |
 
 ## Measured on this base
 
 2026-11-27, NVIDIA GeForce RTX 2080 Ti (11 GB), driver 32.0.16.2101, a 12-core AMD processor,
-Windows 11 build 26200. The switch set of `Play-Neptune.cmd` as it was before `d1bd8a74`
+Windows 11 build 26200. The switch set of `Play-Triton.cmd` as it was before `d1bd8a74`
 (the card-awake workload on, no windows on the card), Series S unless said. Hands-off
 runs of 240 s in two scenes: a room at the story's start, read from 170 s, and a save in the
 city, read from 100 to 195 s. One switch a run; every run ended by the window's close.
 
 - **With the defaults of `d1bd8a74` the thread that prepares submissions is at its limit
-  too.** The city, with `VICTORY_INDIRECT_BATCH=2`, `VICTORY_UNWATCHED_UNDER=1` and
-  `VICTORY_FETCH_CHECK=1` beside the set above as the control; two runs are compared second by
+  too.** The city, with `TRITON_INDIRECT_BATCH=2`, `TRITON_UNWATCHED_UNDER=1` and
+  `TRITON_FETCH_CHECK=1` beside the set above as the control; two runs are compared second by
   second inside bands of draws a frame, as the idle camera cuts at other moments in each run.
-  `VICTORY_CARD_AWAKE=turns`, on and off every 20 s in one run: 106.3 ms a frame with the
+  `TRITON_CARD_AWAKE=turns`, on and off every 20 s in one run: 106.3 ms a frame with the
   workload and 92.3 without, slower with it in 10 of 12 pairs of neighbours. With it off,
-  `VICTORY_CARD_WINDOWS_MB=3072` and the seven switches `Play-Neptune.cmd` names with them:
+  `TRITON_CARD_WINDOWS_MB=3072` and the seven switches `Play-Triton.cmd` names with them:
   88.8 to 65.6 ms a frame at 6,000 to 8,500 draws and 104.0 to 79.3 at 11,000 and more, the
   card 89 percent busy and that thread busy 59 of 64 ms. Not run with them: the room, Series
   X. What follows is of the set before.
@@ -139,15 +139,15 @@ city, read from 100 to 195 s. One switch a run; every run ended by the window's 
 - **A run's level is its own.** The medians of 15 room runs span 53.5 to 91.0 ms a frame, with
   switches or none: a run holds one level from 120 s and most step up near 185 s. Two switches
   looked 15 to 30 percent better by pairs of runs and were not. Compare a switch inside one
-  run: `VICTORY_AB=<seconds>,<switch>` flips it at presents and logs each phase.
-- **`VICTORY_INDIRECT_BATCH=2` takes load off the card.** Indirect executions are a third of
+  run: `TRITON_AB=<seconds>,<switch>` flips it at presents and logs each phase.
+- **`TRITON_INDIRECT_BATCH=2` takes load off the card.** Indirect executions are a third of
   the card's time (next item). Flipped every 20 s in one room run (the hook is in `draw.rs`,
   diagnostics builds): 75.0 ms a frame with it against 81.8 without over 13 phases, 8 percent
   less, the lower one in every pair of neighbours. No indirect execution is dropped, and the
-  two frames looked at are clean. With `VICTORY_INDIRECT_WINDOW=1` beside it the picture is
+  two frames looked at are clean. With `TRITON_INDIRECT_WINDOW=1` beside it the picture is
   mottled in flat patches. Whether the title waits for a dispatch in a way the switch does
   not see is the open question its comment names.
-- **The title's commands on the card** (`VICTORY_GPU_TIMING=1` with `VICTORY_D3D12_DRED=1`, the
+- **The title's commands on the card** (`TRITON_GPU_TIMING=1` with `TRITON_D3D12_DRED=1`, the
   room, each command timed alone): 85 ms a frame, of it 3,044 dispatches 52 ms, 4,627 indirect
   executions 26.5 ms, draws of every kind 4.5 ms. No pipeline stands out: the heaviest takes
   6 ms in 204 dispatches, every other under 1.5 ms. The layer's own lists (compare, hash and
@@ -155,18 +155,18 @@ city, read from 100 to 195 s. One switch a run; every run ended by the window's 
 - **A range in memory that is not write-watched settled the flights.** In the room one range
   of 8 bytes that shaders are declared to write lies in such memory. `merge_under_writes` had
   no journal for it and left the caller to wait: 0.85 settles a frame, 9 to 23 ms a frame of
-  the thread that prepares submissions. `VICTORY_UNWATCHED_UNDER=1` (off by default) compares
+  the thread that prepares submissions. `TRITON_UNWATCHED_UNDER=1` (off by default) compares
   such a range, up to 64 KiB a look, with its reference, as watched pages are compared. One
-  run switched it every 20 s (`VICTORY_AB`): with it no settle for that reason against 0.82 to
+  run switched it every 20 s (`TRITON_AB`): with it no settle for that reason against 0.82 to
   0.92 a frame, the thread's wait for landings 22 to 33 ms against 34 to 48, and the title's
   bytes there never differed (0 changed runs). The frame time did not move, the card being the
   bound. The city has no such range, and the switch changed nothing there.
-- **Fetches torn by a later flight** (`VICTORY_FETCH_CHECK=1`, the room): of 1,186 pieces fetched
+- **Fetches torn by a later flight** (`TRITON_FETCH_CHECK=1`, the room): of 1,186 pieces fetched
   a frame, 5.4 were not what their flight ended with (10 at most), and each was found whole at
   its next fetch. The check costs nothing the runs' spread shows. Off, as by default, such a piece
   stays in title memory and in the CPU's side whenever the next flight's compare does not flag
   it. W12 is that hazard in the model.
-- **Older values sent up** (`VICTORY_UPCOPY_CHECK=1`, the room; not a timed run):
+- **Older values sent up** (`TRITON_UPCOPY_CHECK=1`, the room; not a timed run):
   - At sends, 1.8 pieces a frame put an older value over words the card had written: 14,400
     words a frame, in 59 of 70 seconds, nearly all in one buffer of 25 MB whose ranges shaders
     are declared to write, fetched a frame before.
@@ -195,11 +195,11 @@ city, read from 100 to 195 s. One switch a run; every run ended by the window's 
 `safecopy::tests::a_title_byte_stored_after_the_merge_read_survives` makes the destination
 read-only, changes a neighbouring byte on the first write fault and resumes the production
 merge. Both writers' bytes must survive. `fragmented_copy_back_preserves_intervening_cpu_bytes`
-checks 128 separated writes against the same snapshot. Run it with `VICTORY_SAFE_COPY=0` in a
+checks 128 separated writes against the same snapshot. Run it with `TRITON_SAFE_COPY=0` in a
 fresh process to exercise the kernel fallback. These tests use the default exact copy-back.
 Full W1b coverage through the submission and fence paths remains in package 3.
 
-Run `cargo test --release --locked -p victory-gpu --lib what_partial_word_merges_cost -- --ignored --nocapture`
+Run `cargo test --release --locked -p triton-gpu --lib what_partial_word_merges_cost -- --ignored --nocapture`
 to compare landing costs by write pattern. The fixture alternates values on hot 4 KiB pages.
 Fully changed words take a vector store. Discontiguous changes within one aligned word use
 compare/exchange to preserve concurrent writes to the other bytes. The kernel fallback writes
@@ -212,8 +212,8 @@ it lands is not sampled on this base.
 `shadow::stale_tests` checks never-copied pages and compares the ordered journal scan with
 the per-page rule across 23,040 combinations of ranges and write epochs. To time the production
 refresh on a 174 MiB copy with 40 overlapping declarations and 12 dirty pages, run
-`cargo test --release --locked -p victory-gpu --lib bytes_under_overlapping_ranges -- --ignored --nocapture`.
-With `VICTORY_LIGHT_REFRESH=1`, the median of 12 paired process runs was 81 µs on `ad00fe42`
+`cargo test --release --locked -p triton-gpu --lib bytes_under_overlapping_ranges -- --ignored --nocapture`.
+With `TRITON_LIGHT_REFRESH=1`, the median of 12 paired process runs was 81 µs on `ad00fe42`
 and 58 µs with the ordered scan. Each process reports its best of 30 refreshes.
 
 ## Not on this base yet
@@ -225,9 +225,9 @@ KiB. So its port is not the next step: the checks' findings above are ("Open wor
 - The fake backend (`shadow/fake.rs`, its explorer and tests, a `#[cfg(test)]` stop inside
   `Shadow::relay_merge`). Built against this base it first stops at two `watch` calls this base
 removed, and it follows build m's
-  `Host::submit`, `relay_land`, `release_held` and the play set of `neptune/play.ps1` step by
+  `Host::submit`, `relay_land`, `release_held` and the play set of `triton/play.ps1` step by
   step, and this base rewrote those: late waits in stages, the relay's copy, card steps, the
-  `behind` lane, `Play-Neptune.cmd`'s switches. Porting it is reading them again and writing
+  `behind` lane, `Play-Triton.cmd`'s switches. Porting it is reading them again and writing
   down the order they give. A fake that follows an order the code no longer has passes for the
   wrong reason.
 - The census, its reader and its replay on the fake: single-line hooks in `watch.rs`,
@@ -245,20 +245,20 @@ removed, and it follows build m's
   - The settles for title memory changed under shader writes (13.3 ms a frame) and for lists
     in the air (5.0) are gone.
   - Fills into descriptor slots planned for the card fall from 8,698 a frame to 33, so
-    `VICTORY_CARD_STEPS_LEAN` with `VICTORY_CARD_STEPS_BESIDE` moved nothing (96.7 ms against
+    `TRITON_CARD_STEPS_LEAN` with `TRITON_CARD_STEPS_BESIDE` moved nothing (96.7 ms against
     95.6).
   - Not measured: which commit of the series costs the time, the city, Series X, and what the
-    ordering commits do to the counts of `VICTORY_UPCOPY_CHECK` and `VICTORY_FETCH_CHECK`
+    ordering commits do to the counts of `TRITON_UPCOPY_CHECK` and `TRITON_FETCH_CHECK`
     above.
 
 ## Open work
 
 | # | Package | Done when |
 |---|---------|-----------|
-| A | What the layer's own lists cost the card: timestamps around the sends, the compare, hash and pair passes and the fills. `VICTORY_CARD_SPANS` stamps whole submissions, `VICTORY_GPU_TIMING` the title's commands | their ms a frame on a card that is the bound; then whether the 435 compare and 167 hash passes of a frame want joining |
+| A | What the layer's own lists cost the card: timestamps around the sends, the compare, hash and pair passes and the fills. `TRITON_CARD_SPANS` stamps whole submissions, `TRITON_GPU_TIMING` the title's commands | their ms a frame on a card that is the bound; then whether the 435 compare and 167 hash passes of a frame want joining |
 | B | The older values sent up: which sends carry them and by which path, then a witness (W1 in the direction up: the CPU stores word 5, and the send of its piece puts words 1 to 4 back) | the check counts none, or the path is named with its consumer |
 | C | The buffer no shader is declared to write: which view stores into it | the view is declared, or the bytes are shown never to be read by the title |
-| 3 | The fake backend on this base: the order of `Host::submit`, the landing and `release_held` read again, the play order from `Play-Neptune.cmd` | every witness runs; W1b's result under `VICTORY_EXACT_BACK` on and off |
+| 3 | The fake backend on this base: the order of `Host::submit`, the landing and `release_held` read again, the play order from `Play-Triton.cmd` | every witness runs; W1b's result under `TRITON_EXACT_BACK` on and off |
 | 3d | Card copies on the fake: the card's arena, the send order, the compare, `card_merge` and `card_merge_relay` as they are | W1b is shown kept or lost on a card copy |
 | 4 | The census on this base, then the hooks not built: stages that read memory by address, buffers picked by heap index, a list's wait for a memory value, textures, CPU loads | the per-range answers exist and replay through the fake |
 | 5 | In-run checker: the model live over metadata at every draw, a content check sampled at the consuming draw, one seeded fault per rule | W1, W2 and W3 pass on the real backend; each injected fault is caught at its consuming draw, naming the missed publication |

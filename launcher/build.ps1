@@ -1,12 +1,12 @@
-# Builds Project Neptune VI, the player's launcher (it ships in each release, beside victory.exe).
-#   .\build.ps1          Windows -> dist\ProjectNeptuneVI\ProjectNeptuneVI.exe (keep the ui folder beside it)
-#   .\build.ps1 -Linux   Linux   -> dist\ProjectNeptuneVI-linux-x64.tar.gz (one self-contained program;
+# Builds Project Triton VI, the player's launcher (it ships in each release, beside triton.exe).
+#   .\build.ps1          Windows -> dist\ProjectTritonVI\ProjectTritonVI.exe (keep the ui folder beside it)
+#   .\build.ps1 -Linux   Linux   -> dist\ProjectTritonVI-linux-x64.tar.gz (one self-contained program;
 #                        the Linux PC needs GTK 3 and WebKitGTK 4.1, which desktop distros have)
 # Run with: powershell -ExecutionPolicy Bypass -File .\build.ps1
 param([switch]$Linux)
 $ErrorActionPreference = 'Stop'
-$name = 'ProjectNeptuneVI'
-$proj = Join-Path $PSScriptRoot 'Neptune.csproj'
+$name = 'ProjectTritonVI'
+$proj = Join-Path $PSScriptRoot 'Triton.csproj'
 if ($Linux) {
   $out = Join-Path $PSScriptRoot "dist\$name-linux-x64"
   if (Test-Path $out) { Remove-Item $out -Recurse -Force }

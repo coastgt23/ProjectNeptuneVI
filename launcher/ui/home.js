@@ -1,4 +1,4 @@
-// Project Neptune VI, the player's launcher. Talks to the host (App.cs) with web messages:
+// Project Triton VI, the player's launcher. Talks to the host (App.cs) with web messages:
 // launch.* (run, warm, settings, PC checks), win.* (the window's buttons), the rest go to the save manager.
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -28,10 +28,11 @@ let S = { settings: {}, history: {} };  // settings, running state, history
 let PC = null;                          // the PC checks
 let SV = null;                          // the save manager's list
 let job = null;                         // a step running (warm-up)
+let D = null;                           // live run diagnostics from the host
 const freshWarm = () => ({ count: 0, secs: 0, total: null, samples: [] });
 let warm = freshWarm();                 // the warm-up's progress, from its output (total: "to make", null before it says)
 
-// (Neptune) the warm-up's progress, worked out once for every place that shows it
+// (Triton) the warm-up's progress, worked out once for every place that shows it
 function warmProgress() {
   const w = warm;
   if (w.total === null) return { pct: null, zero: false, line: 'Preparing shaders…', value: 'Warming…', small: 'Starting' };
@@ -131,8 +132,8 @@ function renderHome() {
   if (last) c('#cSession', last.minutes < 1 ? 'Under a minute' : `${last.minutes} min`,
     `${ago(last.start)} · ${last.stopped ? 'stopped' : last.code === 0 ? 'no crash' : 'crashed (' + crash(last.code) + ')'}`, last.stopped || last.code === 0 ? '' : 'warn');
   else c('#cSession', 'None yet', 'Press Play to start');
-  // (Neptune) the host judges the warm-up against this game build and the translator's switches
-  // and, when it could ask (victory.exe warm --count), by how many are still to make: under 1,000 is warm
+  // (Triton) the host judges the warm-up against this game build and the translator's switches
+  // and, when it could ask (triton.exe warm --count), by how many are still to make: under 1,000 is warm
   const ss = S.shaderState, n = typeof S.toMake === 'number' ? S.toMake : null;
   const warmSub = () => (h.warmAt ? (st('warmCount', 0) ? `${num(st('warmCount', 0))} shaders ready · ${ago(h.warmAt)}` : `ready · ${ago(h.warmAt)}`) : 'nothing much to prepare')
     + (n > 0 ? ` · ${num(n)} small ones are made as you play` : '');
@@ -158,7 +159,7 @@ function renderHome() {
 function checksList() {
   const L = [];
   L.push(['Game dump', S.gameOk ? ['Found', 'ok'] : ['Not set', 'bad']]);
-  L.push(['Project Neptune VI files', S.filesOk ? ['Found', 'ok'] : ['Missing', 'bad']]);
+  L.push(['Project Triton VI files', S.filesOk ? ['Found', 'ok'] : ['Missing', 'bad']]);
   if (PC) {
     if (PC.vram) L.push(['Graphics memory', PC.vram >= 15e9 ? [gb(PC.vram), 'ok'] : [`${gb(PC.vram)} · ${saverOn() ? 'saver on' : 'turn saver on'}`, saverOn() ? 'ok' : 'warn']]);
     if (PC.ram) L.push(['Free memory', PC.ramFree >= 16e9 ? [`${gb(PC.ramFree)} free`, 'ok'] : [`16 GB needed · ${gb(PC.ramFree)} free`, 'warn']]);
@@ -168,6 +169,50 @@ function checksList() {
 }
 function renderChecks() {
   $('#checks').innerHTML = checksList().map(([k, [v, cls]]) => `<div><span>${esc(k)}</span><span class="${cls}">${esc(v)}</span></div>`).join('');
+}
+
+// ---------------- live diagnostics ----------------
+function renderDiag() {
+  const body = $('#diagBody');
+  if (!body) return;
+  if (!D?.available) { body.innerHTML = `<div class="sub">${esc(D?.error || 'No run log yet')}</div>`; return; }
+  const line = (k, v, cls = '') => `<div class="diag-line"><span>${esc(k)}</span><span class="${cls}">${esc(v)}</span></div>`;
+  const game = D.alive ? `PID ${D.pid} · ${D.cpuS ?? 0}s CPU · ${D.rssMb ?? 0} MB` : 'Not running';
+  const logs = `${D.logBytes ? fmtSize(D.logBytes) : 'empty'} · ${ago(D.logAt)}`;
+  const known = `pipeline ${num(D.pipeline || 0)} · fallback ${num(D.descriptor || 0)} · cap ${num(D.viewCap || 0)} · texture ${num(D.texture || 0)}`;
+  const last = (D.lastWarnings || []).slice(-2).join('\n');
+  body.innerHTML = line('Game', game, D.alive ? 'ok' : '')
+    + line('Log', logs)
+    + line('Warnings', `${num(D.warnings || 0)} · ${num(D.errors || 0)} errors`, D.warnings ? 'warn' : 'ok')
+    + line('Exceptions', num(D.exceptions || 0), D.exceptions ? 'warn' : 'ok')
+    + line('FSR', D.fsr ? 'Loaded or configured' : 'Not configured', D.fsr ? 'ok' : '')
+    + line('FSR4 fallback', D.fallback ? 'Patched' : 'Default', D.fallback ? 'ok' : '')
+    + line('Known limits', known)
+    + (last ? `<pre class="diag-last">${esc(last)}</pre>` : '');
+}
+function diagText() {
+  if (!D?.available) return 'Triton diagnostics: no run log yet.';
+  const lines = [
+    'Triton diagnostics',
+    `Game: ${D.alive ? `PID ${D.pid}, ${D.cpuS ?? 0}s CPU, ${D.rssMb ?? 0} MB, ${D.threads ?? 0} threads` : 'not running'}`,
+    `Log: ${D.log}`,
+    `Warnings: ${D.warnings || 0}; errors: ${D.errors || 0}; exception lines: ${D.exceptions || 0}`,
+    `Known limits: pipeline=${D.pipeline || 0} descriptor=${D.descriptor || 0} viewCap=${D.viewCap || 0} pressure=${D.pressure || 0} texture=${D.texture || 0}`,
+    `FSR: ${D.fsr ? 'loaded/configured' : 'not configured'}; FSR4 fallback: ${D.fallback ? 'patched' : 'default'}`,
+  ];
+  if (D.crash) lines.push(`Title crash log: ${D.crash}\n${(D.crashTail || []).join('\n')}`);
+  return lines.join('\n');
+}
+function copyDiag() {
+  const ta = document.createElement('textarea');
+  ta.value = diagText();
+  ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); } catch { }
+  ta.remove();
+  const btn = $('#diagCopy'), old = btn.textContent;
+  btn.textContent = 'Copied';
+  setTimeout(() => { if (btn.isConnected) btn.textContent = old; }, 1400);
 }
 
 function renderSaveTiles() {
@@ -260,7 +305,7 @@ function row(title, help, control, extra = '') {
   return `<div class="srow" data-search="${esc((title + ' ' + help).toLowerCase())}"><div class="t"><b>${title}</b><small>${help}</small>${extra}</div>${control}</div>`;
 }
 const pathCode = (key) => st(key, '') ? `<code>${esc(st(key, ''))}</code>` : '';
-// (Neptune) DLSS and frame generation: shown on an NVIDIA RTX card only (the PC check's card name).
+// (Triton) DLSS and frame generation: shown on an NVIDIA RTX card only (the PC check's card name).
 // RTX 40 and 50 generate frames, only 50 more than one between two; RTX 20 and 30 upscale only.
 let SL = null;   // the last word from Get NVIDIA's files (progress, done, error)
 function nvidiaRows() {
@@ -279,7 +324,7 @@ function nvidiaRows() {
     row('Frame generation (DLSS)', gen >= 50 ? `Frames DLSS makes between two of the game’s (${esc(PC.gpu)}: up to 6x)`
       : gen >= 40 ? `Frames DLSS makes between two of the game’s (${esc(PC.gpu)}: 2x; more needs an RTX 50)` : `Needs an RTX 40 or 50 card (yours: ${esc(PC.gpu)})`, seg),
     row('DLSS upscaling', 'DLSS takes over the game’s own upscaler; the FidelityFX DLL above is then not used', tog('dlss', dlss, 'DLSS upscaling')),
-    row('Get NVIDIA’s files', 'Downloads NVIDIA’s Streamline SDK from NVIDIA’s GitHub, 276 MB, keeps 10 to 67 MB (67 with DLSS upscaling on) in <code>%LOCALAPPDATA%\\Neptune\\streamline</code>; a DLL is kept only if NVIDIA signed it. Only when you press the button.',
+    row('Get NVIDIA’s files', 'Downloads NVIDIA’s Streamline SDK from NVIDIA’s GitHub, 276 MB, keeps 10 to 67 MB (67 with DLSS upscaling on) in <code>%LOCALAPPDATA%\\Triton\\streamline</code>; a DLL is kept only if NVIDIA signed it. Only when you press the button.',
       `<button class="mini" data-act="getSl" ${busy || S.running ? 'disabled' : ''}>${busy ? 'Working…' : ready && wanted ? 'Check again' : 'Get NVIDIA’s files'}</button>`, status),
     row('Or a folder of your own', 'A folder that already holds NVIDIA’s Streamline DLLs (sl.interposer.dll and the others); each must be signed by NVIDIA',
       `<div class="acts"><button class="mini" data-pickdir="streamlineDir" data-title="A folder with NVIDIA’s Streamline DLLs">Choose…</button>${st('streamlineDir', '') ? '<button class="mini ghost" data-clear="streamlineDir">Clear</button>' : ''}</div>`,
@@ -287,7 +332,7 @@ function nvidiaRows() {
   ];
 }
 
-// ---------------- (Neptune) DLSS on the home card, beside Warm shaders, and its dialog ----------------
+// ---------------- (Triton) DLSS on the home card, beside Warm shaders, and its dialog ----------------
 // The same settings as the rows above (framegen, dlss): either place changes both.
 const rtxGen = () => (A.os === 'windows' && PC?.rtx >= 20 && S.sl) ? PC.rtx : 0;
 // the files the home control needs: frame generation's on RTX 40 and 50, upscaling's on RTX 20 and 30
@@ -357,7 +402,7 @@ function renderDlg() {
   $('#dlssBody').innerHTML = body;
   $('#dlssFoot').innerHTML = foot;
 }
-// ---------------- (Neptune) Play before the shaders are prepared for this build ----------------
+// ---------------- (Triton) Play before the shaders are prepared for this build ----------------
 const play = () => send({ cmd: 'launch.run', id: ID, overrides: st('ov:' + ID, {}), args: '' });
 function openWarmDlg() {
   const mins = +(hist().warmMinutes || 0);
@@ -384,13 +429,13 @@ function maybeAskDlss() {
   openDlg('ask');
 }
 const SECTIONS = {
-  general: () => ['General', 'Your game and Project Neptune VI.', [
+  general: () => ['General', 'Your game and Project Triton VI.', [
     row((S.gameOk ? '' : bang) + 'Your game dump', S.gameOk ? '<span class="ok">game_scarlett_master.exe found</span>' : 'The folder of your own Xbox Series dump', '<button class="mini" data-pick="game">Choose…</button>', pathCode('game')),
     // only for a launcher that isn't inside a release (testing from a build): a normal install never shows this
-    ...(S.bundled ? [] : [row(S.filesOk ? 'Project Neptune VI files' : bang + '<span class="bad">Project Neptune VI files not found</span>',
-      'The launcher normally sits in the Project Neptune VI folder. This one doesn’t, so point it at the Neptune folder.',
-      `<div class="acts"><button class="mini" data-pickdir="neptuneDir">Choose…</button></div>`, pathCode('neptuneDir'))]),
-    ...(A.os === 'linux' ? [row('Runner', 'How victory.exe is started on Linux: wine, or a Proton command such as <code>umu-run</code>',
+    ...(S.bundled ? [] : [row(S.filesOk ? 'Project Triton VI files' : bang + '<span class="bad">Project Triton VI files not found</span>',
+      'The launcher normally sits in the Project Triton VI folder. This one doesn’t, so point it at the Triton folder.',
+      `<div class="acts"><button class="mini" data-pickdir="tritonDir">Choose…</button></div>`, pathCode('tritonDir'))]),
+    ...(A.os === 'linux' ? [row('Runner', 'How triton.exe is started on Linux: wine, or a Proton command such as <code>umu-run</code>',
       `<input class="field runner" data-text="wine" value="${esc(st('wine', ''))}" placeholder="wine" spellcheck="false">`)] : []),
     row('Set up again', 'Shows the welcome steps again', '<button class="mini" data-act="welcome">Open</button>'),
   ]],
@@ -398,7 +443,7 @@ const SECTIONS = {
     row('Mode', 'Fast: Series S, the game’s own resolution and upscaler. Sharp: Series X, slower.',
       `<div class="seg" role="radiogroup" aria-label="Mode"><button data-mode="s" class="${st('seriesX', false) ? '' : 'on'}">Fast</button><button data-mode="x" class="${st('seriesX', false) ? 'on' : ''}">Sharp</button></div>`),
     row('Save video memory', `For graphics cards under 16 GB${PC?.vram ? ` (yours: ${gb(PC.vram)})` : ''}. Warm the shaders again after changing it.`, tog('saver', saverOn(), 'Save video memory')),
-    // the title's FidelityFX upscaler needs a PC DLL the player brings (nothing of AMD's ships with Neptune)
+    // the title's FidelityFX upscaler needs a PC DLL the player brings (nothing of AMD's ships with Triton)
     row('Upscaler DLL (FidelityFX)', S.dlssOn ? 'Not used while DLSS upscaling is on.'
       : 'A PC <code>amd_fidelityfx_upscaler_dx12.dll</code> of your own: the game’s upscaler runs on it. Without it the game’s upscaler is refused.',
       `<div class="acts"><button class="mini" data-pickfile="fsrDll">Choose…</button>${st('fsrDll', '') ? '<button class="mini ghost" data-clear="fsrDll">Clear</button>' : ''}</div>`,
@@ -412,7 +457,7 @@ const SECTIONS = {
       `<div class="seg" role="radiogroup" aria-label="Warm-up threads">${[['half', S.warmJobsDefault], ['all', S.cores]].map(([k, n]) => `<button data-jobs="${n}" class="${(st('warmJobs', 0) || S.warmJobsDefault) == n ? 'on' : ''}">${k === 'half' ? 'Half' : 'All'} (${n})</button>`).join('')}</div>`),
     row('Warm shaders now', 'About 10 minutes on the first warm-up, then the first run doesn’t stutter or show dark areas', `<button class="mini" data-act="warm" ${S.running || job ? 'disabled' : ''}>${job ? 'Warming…' : 'Warm'}</button>`),
   ]],
-  // (Neptune) keyboard and mouse drive a stand-in pad while no controller is connected
+  // (Triton) keyboard and mouse drive a stand-in pad while no controller is connected
   controls: () => ['Controls', 'Changes apply the next time you press Play.', [
     row('Keyboard and mouse', 'On: while no controller is connected, the keyboard and the mouse play as a pad (Home › Controls lists the keys; click the picture or press F9 for mouse look). Off: a controller only.',
       tog('keyboard', st('keyboard', true), 'Keyboard and mouse')),
@@ -420,7 +465,7 @@ const SECTIONS = {
       `<div class="acts"><button class="mini" data-pickfile="keyIcons">Use a file of my own…</button>${st('keyIcons', '') ? '<button class="mini ghost" data-clear="keyIcons">Clear</button>' : ''}</div>`,
       pathCode('keyIcons')),
   ]],
-  saves: () => ['Saves', 'Every Neptune build shares one save folder.', [
+  saves: () => ['Saves', 'Every Triton build shares one save folder.', [
     row('Save manager', 'Keep spots, load them, share and import saves', '<button class="mini" data-act="saves">Open</button>'),
     row('Open the save folder', 'Where your kept spots are', '<button class="mini" data-act="saveFolder">Open</button>'),
   ]],
@@ -475,11 +520,11 @@ function renderWelcome() {
   $('#w0').innerHTML = `
     <div><label>Game</label><div class="sub">Your own Xbox Series dump: pick its game_scarlett_master.exe</div>
       <div class="pick"><div class="field${g ? '' : ' empty'}">${g ? esc(folder(g)) : 'No folder chosen'}</div><button data-pick="game">Browse…</button></div></div>
-    ${S.filesOk ? '' : `<div><label class="bad">Project Neptune VI files not found</label><div class="sub">The launcher normally sits in the Project Neptune VI folder, next to victory.exe. This one doesn’t: point it at the Neptune folder.</div>
-      <div class="pick"><div class="field empty">No folder chosen</div><button data-pickdir="neptuneDir">Browse…</button></div></div>`}
+    ${S.filesOk ? '' : `<div><label class="bad">Project Triton VI files not found</label><div class="sub">The launcher normally sits in the Project Triton VI folder, next to triton.exe. This one doesn’t: point it at the Triton folder.</div>
+      <div class="pick"><div class="field empty">No folder chosen</div><button data-pickdir="tritonDir">Browse…</button></div></div>`}
     <div class="checklist">
       ${S.gameOk ? ck('y', 'Game found: game_scarlett_master.exe') : ck(g ? 'x' : 'i', g ? 'That file isn’t game_scarlett_master.exe' : 'Pick the game’s exe in your dump')}
-      ${S.filesOk ? ck('y', 'Project Neptune VI files found') : ck('x', 'Project Neptune VI files missing')}
+      ${S.filesOk ? ck('y', 'Project Triton VI files found') : ck('x', 'Project Triton VI files missing')}
       ${ck('i', 'Supported version: newer game updates may not work yet')}
     </div>`;
   const vram = PC?.vram || 0;
@@ -493,7 +538,7 @@ function renderWelcome() {
     </div>`;
   const h = hist(), wpw = warmProgress();
   $('#w2').innerHTML = `
-    <div><label>Prepare the shaders</label><div class="sub">Project Neptune VI turns the game’s shaders into ones your graphics card understands. Doing it now takes about 10 minutes and uses all of your CPU (fans will spin up); after that, the first run doesn’t stutter or show dark areas. You can also skip it and do it later from the home screen.</div></div>
+    <div><label>Prepare the shaders</label><div class="sub">Project Triton VI turns the game’s shaders into ones your graphics card understands. Doing it now takes about 10 minutes and uses all of your CPU (fans will spin up); after that, the first run doesn’t stutter or show dark areas. You can also skip it and do it later from the home screen.</div></div>
     <div class="checklist">
       ${job ? ck(wpw.zero ? 'y' : 'i', wpw.zero ? wpw.line : wpw.pct !== null ? `Preparing… ${wpw.pct}%` : 'Preparing…', wpw.zero ? '' : wpw.pct !== null ? wpw.small : '')
         : S.shaderState === 'warm' ? ck('y', 'Shaders ready', st('warmCount', 0) ? num(st('warmCount', 0)) + ' shaders' : '')
@@ -515,13 +560,16 @@ document.addEventListener('click', (e) => {
   const w = t.closest('[data-win]'); if (w) return send({ cmd: 'win.' + w.dataset.win });
   const v = t.closest('[data-view]'); if (v) { if ($('#settings').classList.contains('open')) closeSettings(); return show(v.dataset.view); }
   if (t.closest('#setupBtn')) return welcome(true);
+  if (t.closest('#diagRefresh')) return send({ cmd: 'launch.diag' });
+  if (t.closest('#diagCopy')) return copyDiag();
+  if (t.closest('#diagLogs')) return send({ cmd: 'launch.openLogs' });
   if (t.closest('#openSettings')) return openSettings();
   if (t.closest('#closeSettings')) return closeSettings();
   const sn = t.closest('.sn'); if (sn) { section = sn.dataset.sec; $('#q').value = ''; return renderSettings(true); }
 
   if (t.closest('#playBtn')) {
     if (S.running) return send({ cmd: 'launch.stop' });
-    // (Neptune) not warm for this build and these switches: ask first, unless told not to for this key
+    // (Triton) not warm for this build and these switches: ask first, unless told not to for this key
     if (S.shaderState && S.shaderState !== 'warm' && S.shaderState !== 'empty' && !(S.warmKeyNow && st('warmNoAsk', '') === S.warmKeyNow)) return openWarmDlg();
     return play();
   }
@@ -529,7 +577,7 @@ document.addEventListener('click', (e) => {
   if (t.closest('#warmAnyway')) { warmDlgDone(); return play(); }
   if (t.closest('#warmClose')) return closeWarmDlg();
   if (t.closest('#warmBtn')) return job ? send({ cmd: 'launch.cancelJob' }) : send({ cmd: 'launch.warm', id: ID });
-  // (Neptune) DLSS: Get DLSS opens the dialog; Download fetches all eight of NVIDIA's files
+  // (Triton) DLSS: Get DLSS opens the dialog; Download fetches all eight of NVIDIA's files
   if (t.closest('#dlssBtn')) return openDlg('ask');
   if (t.closest('#dlssGo')) {
     set({ dlssAsked: true });
@@ -542,7 +590,7 @@ document.addEventListener('click', (e) => {
   const dfg = t.closest('[data-dfg]'); if (dfg) return dlssChoose(dfg.dataset.dfg);
 
   const pk = t.closest('[data-pick]'); if (pk) return send({ cmd: 'launch.pickGame' });
-  const pd = t.closest('[data-pickdir]'); if (pd) return send({ cmd: 'launch.pickFolder', key: pd.dataset.pickdir, title: pd.dataset.title || (pd.dataset.pickdir === 'neptuneDir' ? 'The Project Neptune VI folder' : 'The OptiScaler folder') });
+  const pd = t.closest('[data-pickdir]'); if (pd) return send({ cmd: 'launch.pickFolder', key: pd.dataset.pickdir, title: pd.dataset.title || (pd.dataset.pickdir === 'tritonDir' ? 'The Project Triton VI folder' : 'The OptiScaler folder') });
   const fgb = t.closest('[data-fg]'); if (fgb) { set({ framegen: +fgb.dataset.fg }); SL = null; return renderSettings(); }
   const pf = t.closest('[data-pickfile]'); if (pf) return send({ cmd: 'launch.pickFile', key: pf.dataset.pickfile });
   const cl = t.closest('[data-clear]'); if (cl) { set({ [cl.dataset.clear]: '' }); return renderSettings(); }
@@ -589,7 +637,7 @@ document.addEventListener('change', (e) => {
 });
 $('#q').addEventListener('input', () => renderSettings());
 document.addEventListener('keydown', (e) => {
-  // (Neptune) Esc on the first question counts as Not now, so it does not come back
+  // (Triton) Esc on the first question counts as Not now, so it does not come back
   if (e.key === 'Escape' && !$('#warmDlg').hidden) { closeWarmDlg(); return; }
   if (e.key === 'Escape' && dlg) { if (dlg === 'ask') set({ dlssAsked: true }); closeDlg(); return; }
   if (e.key === 'Escape' && $('#settings').classList.contains('open')) closeSettings();
@@ -638,6 +686,7 @@ window.vismReceive = (m) => {
       if (!$('#welcome').hidden) renderWelcome();
       maybeAskDlss();
       break;
+    case 'diag': D = m; renderDiag(); break;
     case 'job':
       if (m.state === 'start') { job = m.label; warm = freshWarm(); }
       else job = null;
@@ -645,7 +694,7 @@ window.vismReceive = (m) => {
       if (!$('#welcome').hidden) renderWelcome();
       break;
     case 'out': {
-      // (Neptune) the warm-up's lines (apps/victory/src/warm.rs): its first line
+      // (Triton) the warm-up's lines (apps/triton/src/warm.rs): its first line
       // "<known> pipelines known, <n> made before (<fingerprint>), <n> bad; <to make> to make, <n> processes",
       // progress "<made> of <to make>, <seconds> s" (every two seconds), and "<made> made in <seconds> s (...)"
       if (!job) break;
@@ -677,5 +726,8 @@ window.chrome?.webview?.addEventListener('message', (e) => window.vismReceive(e.
 send({ cmd: 'init' });
 send({ cmd: 'list' });
 send({ cmd: 'launch.pcinfo' });
+send({ cmd: 'launch.diag' });
 // free memory changes; the game may autosave. Neither is asked for while the game or the warm-up runs.
 setInterval(() => { if (!document.hidden && !S.running && !job) { send({ cmd: 'launch.pcinfo' }); if (view === 'saves') send({ cmd: 'list' }); } }, 15000);
+// diagnostics stay live during a run, when the log and process state matter most.
+setInterval(() => { if (!document.hidden && (S.running || job)) send({ cmd: 'launch.diag' }); }, 5000);

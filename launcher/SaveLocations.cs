@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Neptune;
+namespace Triton;
 
 sealed class SaveLocations
 {
@@ -25,8 +25,8 @@ sealed class SaveLocations
         ProfileDirectory = Path.Combine(localData, test ? "VISaveManager-test" : "VISaveManager");
         selectionFile = Path.Combine(ProfileDirectory, "game-save-directory.txt");
 
-        if (test) windowsData = Path.Combine(ProfileDirectory, "victory-data");
-        else if (OperatingSystem.IsWindows()) windowsData = Path.Combine(localData, "victory", "data");
+        if (test) windowsData = Path.Combine(ProfileDirectory, "triton-data");
+        else if (OperatingSystem.IsWindows()) windowsData = Path.Combine(localData, "triton", "data");
         else if (overridePath != null) selected = ValidateSelection(overridePath);
         else if (File.Exists(selectionFile))
         {
@@ -62,7 +62,7 @@ sealed class SaveLocations
     {
         var directory = GetSaveDirectory();
         if (windowsData != null) return directory ?? Path.Combine(windowsData, TitleId, "saves");
-        if (directory == null) throw new InvalidOperationException("Choose the VIctory save folder before loading a save.");
+        if (directory == null) throw new InvalidOperationException("Choose the Triton save folder before loading a save.");
         return ValidateSelection(directory);
     }
 
@@ -80,7 +80,7 @@ sealed class SaveLocations
         if (!Path.GetFileName(fullPath).Equals("saves", StringComparison.OrdinalIgnoreCase) ||
             !Directory.Exists(Path.GetDirectoryName(fullPath)))
         {
-            throw new ArgumentException("Select VIctory's saves folder, or pass its path under an existing game directory with --save-dir.");
+            throw new ArgumentException("Select Triton's saves folder, or pass its path under an existing game directory with --save-dir.");
         }
         var profile = Path.TrimEndingDirectorySeparator(ProfileDirectory);
         if (fullPath.Equals(profile, StringComparison.Ordinal) || fullPath.StartsWith(profile + Path.DirectorySeparatorChar, StringComparison.Ordinal))
@@ -101,7 +101,7 @@ sealed class SaveLocations
         var runnerSaves = prefixes.SelectMany(PrefixSaves).Distinct(StringComparer.Ordinal).ToArray();
         if (runnerSaves.Length > 0) return runnerSaves;
 
-        var linuxData = Child(GetLinuxDataHome(), "victory");
+        var linuxData = Child(GetLinuxDataHome(), "triton");
         var nativeSaves = TitleSaves(linuxData);
         var libraries = new HashSet<string>(StringComparer.Ordinal);
         foreach (var steam in new[] { Path.Combine(home, ".local/share/Steam"), Path.Combine(home, ".steam/steam"),
@@ -131,13 +131,13 @@ sealed class SaveLocations
         {
             string? appData = Child(user, "AppData");
             string? local = appData == null ? null : Child(appData, "Local");
-            foreach (var saves in TitleSaves(local == null ? null : Child(local, "victory"))) yield return saves;
+            foreach (var saves in TitleSaves(local == null ? null : Child(local, "triton"))) yield return saves;
         }
     }
 
-    static IEnumerable<string> TitleSaves(string? victory)
+    static IEnumerable<string> TitleSaves(string? triton)
     {
-        string? data = victory == null ? null : Child(victory, "data");
+        string? data = triton == null ? null : Child(triton, "data");
         string? title = data == null ? null : Child(data, TitleId);
         if (title != null) yield return Path.Combine(CanonicalDirectory(title), Path.GetFileName(Child(title, "saves") ?? "saves"));
     }

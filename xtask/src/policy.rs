@@ -27,7 +27,7 @@ const ALLOWED_NAMES: &[&str] = &[
     ".gitignore",
     ".gitattributes",
     ".editorconfig",
-    ".victory-root",
+    ".triton-root",
     "pre-commit",
     "LICENSE",
     "LICENSE-MIT",
@@ -37,12 +37,12 @@ const ALLOWED_NAMES: &[&str] = &[
 /// Paths explicitly exempted, with a reason. Keep this empty if at all possible.
 const EXCEPTIONS: &[(&str, &str)] = &[
     (
-        "crates/victory-formats/src/bcpack-tables.bin",
+        "crates/triton-formats/src/bcpack-tables.bin",
         "the BCPack format's constant tables: nothing decodes without them and they cannot be derived (owner's decision, 2026-11-23; docs/asset-policy.md)",
     ),
     // The launcher's own icon and its UI font. Nothing from the game.
     (
-        "launcher/neptune.ico",
+        "launcher/triton.ico",
         "the launcher's own app icon, drawn by the team (docs/asset-policy.md)",
     ),
     (
@@ -61,7 +61,7 @@ const EXCEPTIONS: &[(&str, &str)] = &[
         "launcher/ui/fonts/ChakraPetch-Bold.woff2",
         "the launcher's UI font, SIL Open Font License, licence beside it (docs/asset-policy.md)",
     ),
-    // (Neptune) Two players' saved games shipped with the launcher as starter saves: an
+    // (Triton) Two players' saved games shipped with the launcher as starter saves: an
     // exception to rule #1 on this branch by its owner's decision (2026-11-27); see
     // docs/asset-policy.md, "Starter saves on this branch".
     (
@@ -281,7 +281,7 @@ mod tests {
 
     #[test]
     fn launcher_types_only_in_launcher() {
-        assert!(check("launcher/App.cs", b"namespace Neptune;\n").is_empty());
+        assert!(check("launcher/App.cs", b"namespace Triton;\n").is_empty());
         assert!(check("launcher/ui/home.css", b"body { margin: 0; }\n").is_empty());
         assert!(!check("crates/x/src/App.cs", b"namespace X;\n").is_empty());
         assert!(!check("tools/page.html", b"<!doctype html>\n").is_empty());
